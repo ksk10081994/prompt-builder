@@ -187,7 +187,7 @@
     .btn.danger { background: rgba(255, 107, 107, 0.16); border-color: var(--danger); color: #ffb8b8; }
     .btn.sm { padding: 5px 8px; font-size: 12px; }
 
-    textarea, input[type="text"], select {
+    textarea, input[type="text"], input[type="search"], select {
       width: 100%;
       background: var(--bg);
       color: var(--text);
@@ -215,6 +215,24 @@
 
     .draft-fields { display: grid; grid-template-columns: 1.2fr 1.2fr 0.9fr; gap: 6px; }
     @media (max-width: 640px) { .draft-fields { grid-template-columns: 1fr; } }
+
+    .dict-item {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .dict-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
 
     .dock {
       position: fixed;
@@ -302,7 +320,7 @@
         </div>
         <div id="draftList"></div>
         <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap;">
-          <button class="btn sm" id="showMoreDraftsBtn">さらに表示（先頭300件表示中）</button>
+          <button class="btn sm" id="showMoreDraftsBtn">さらに表示</button>
           <span class="status" id="draftLimitInfo" style="margin:0;"></span>
         </div>
       </div>
@@ -322,6 +340,19 @@
       </div>
 
       <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+          <strong style="font-size:13px;">登録済みタグの編集・削除（<span id="dictCount">0</span>件）</strong>
+          <select id="dictCatFilter" style="width:auto;min-width:120px;font-size:13px;padding:6px 8px;"></select>
+        </div>
+        <input type="search" id="dictSearch" placeholder="英語タグ・日本語訳・カテゴリで検索..." style="margin-bottom:8px;" />
+        <div id="dictManageList"></div>
+        <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap;">
+          <button class="btn sm" id="showMoreDictBtn">さらに表示</button>
+          <span class="status" id="dictLimitInfo" style="margin:0;"></span>
+        </div>
+      </div>
+
+      <div class="card">
         <strong style="font-size:13px;display:block;margin-bottom:8px;">JSONバックアップ / 復元</strong>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <button class="btn" id="exportJsonBtn">JSON書き出し</button>
@@ -331,478 +362,3 @@
           </label>
           <button class="btn danger" id="resetDictBtn">初期辞書に戻す</button>
         </div>
-        <textarea id="jsonArea" placeholder="JSONの直接編集・貼り付け用"></textarea>
-        <div style="margin-top:8px;">
-          <button class="btn sm primary" id="applyJsonAreaBtn">テキスト欄のJSONを反映</button>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <div class="dock">
-    <div class="dock-inner">
-      <div class="preview-box" id="promptPreview"></div>
-      <div class="dock-actions">
-        <button class="btn primary" id="copyBtn">ワンタップコピー</button>
-        <button class="btn sm" id="undoBtn">戻す</button>
-        <span class="status" id="toast" style="margin:0;align-self:center;"></span>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const STORAGE_KEY = "prompt_builder_jp_v1";
-    const DRAFT_PAGE_SIZE = 300;
-
-    const DEFAULT_DICT = [
-      { tag: "masterpiece", label: "最高傑作・高品質", category: "画質" },
-      { tag: "best quality", label: "最良品質", category: "画質" },
-      { tag: "1girl", label: "少女1人", category: "人数" },
-      { tag: "cowboy shot", label: "膝上（カウボーイショット）", category: "構図" },
-      { tag: "upper body", label: "上半身", category: "構図" },
-      { tag: "full body", label: "全身", category: "構図" },
-      { tag: "from above", label: "見下ろし", category: "構図" },
-      { tag: "smile", label: "微笑み", category: "表情" },
-      { tag: "looking at viewer", label: "カメラ目線", category: "表情" },
-      { tag: "school uniform", label: "制服", category: "衣装" },
-      { tag: "cinematic lighting", label: "映画的ライティング", category: "照明" }
-    ];
-
-    let state = loadState();
-    let activeCategory = "すべて";
-    let drafts = [];
-    let draftRenderLimit = DRAFT_PAGE_SIZE;
-    let lastPromptSnapshot = "";
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed.dict) && Array.isArray(parsed.selected)) {
-            return { dict: parsed.dict, selected: parsed.selected, mode: parsed.mode || "both" };
-          }
-        }
-      } catch (_) {}
-      return { dict: structuredClone(DEFAULT_DICT), selected: [], mode: "both" };
-    }
-
-    function saveState() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
-    }
-
-    function toast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      clearTimeout(toast._t);
-      toast._t = setTimeout(() => { el.textContent = ""; }, 2200);
-    }
-
-    function formatPrompt() {
-      return state.selected.map(item => {
-        const w = Number(item.weight ?? 1);
-        return Math.abs(w - 1) < 0.001 ? item.tag : `(${item.tag}:${w.toFixed(1)})`;
-      }).join(", ");
-    }
-
-    function getLabelMap() {
-      const map = new Map();
-      for (const d of state.dict) {
-        if (d.label) map.set(d.tag.toLowerCase(), d.label);
-      }
-      return map;
-    }
-
-    function renderAll() {
-      document.body.className = `mode-${state.mode}`;
-      document.querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === state.mode));
-
-      const categories = ["すべて", ...new Set(state.dict.map(d => d.category || "その他"))];
-      if (!categories.includes(activeCategory)) activeCategory = "すべて";
-
-      const catBar = document.getElementById("catBar");
-      catBar.innerHTML = "";
-      for (const cat of categories) {
-        const btn = document.createElement("button");
-        btn.className = "cat-chip" + (cat === activeCategory ? " active" : "");
-        btn.textContent = cat;
-        btn.onclick = () => { activeCategory = cat; renderAll(); };
-        catBar.appendChild(btn);
-      }
-
-      const selectedSet = new Set(state.selected.map(s => s.tag.toLowerCase()));
-      const chips = document.getElementById("dictChips");
-      chips.innerHTML = "";
-      const filtered = activeCategory === "すべて"
-        ? state.dict
-        : state.dict.filter(d => (d.category || "その他") === activeCategory);
-
-      for (const item of filtered) {
-        const btn = document.createElement("button");
-        btn.className = "tag-chip" + (selectedSet.has(item.tag.toLowerCase()) ? " selected" : "");
-        btn.innerHTML = `<span class="tag-en">${escapeHtml(item.tag)}</span><span class="tag-jp">${escapeHtml(item.label || "（未訳）")}</span>`;
-        btn.onclick = () => toggleSelect(item);
-        chips.appendChild(btn);
-      }
-
-      renderSelected();
-      document.getElementById("promptPreview").textContent = formatPrompt() || "（タグを選択してください）";
-      document.getElementById("jsonArea").value = JSON.stringify(state.dict, null, 2);
-      saveState();
-    }
-
-    function toggleSelect(item) {
-      lastPromptSnapshot = JSON.stringify(state.selected);
-      const idx = state.selected.findIndex(s => s.tag.toLowerCase() === item.tag.toLowerCase());
-      if (idx >= 0) state.selected.splice(idx, 1);
-      else state.selected.push({ tag: item.tag, label: item.label || "", weight: 1.0 });
-      renderAll();
-    }
-
-    function renderSelected() {
-      const list = document.getElementById("selectedList");
-      list.innerHTML = "";
-      if (!state.selected.length) {
-        list.innerHTML = `<div class="status">上のチップをタップして追加してください。</div>`;
-        return;
-      }
-
-      state.selected.forEach((item, idx) => {
-        const row = document.createElement("div");
-        row.className = "sel-row";
-        const w = Number(item.weight ?? 1).toFixed(1);
-        row.innerHTML = `
-          <div class="sel-meta">
-            <div class="sel-tag">${escapeHtml(item.tag)} <span style="color:var(--accent);">(${w})</span></div>
-            <div class="sel-jp">${escapeHtml(item.label || "日本語訳なし")}</div>
-          </div>
-          <div class="ctrl-row">
-            <button class="btn sm" data-act="minus">-0.1</button>
-            <button class="btn sm" data-act="plus">+0.1</button>
-            <button class="btn sm" data-act="up">↑</button>
-            <button class="btn sm" data-act="down">↓</button>
-            <button class="btn sm danger" data-act="del">×</button>
-          </div>
-        `;
-        row.querySelector('[data-act="minus"]').onclick = () => {
-          lastPromptSnapshot = JSON.stringify(state.selected);
-          item.weight = Math.max(0.1, Number((Number(item.weight || 1) - 0.1).toFixed(1)));
-          renderAll();
-        };
-        row.querySelector('[data-act="plus"]').onclick = () => {
-          lastPromptSnapshot = JSON.stringify(state.selected);
-          item.weight = Math.min(2.0, Number((Number(item.weight || 1) + 0.1).toFixed(1)));
-          renderAll();
-        };
-        row.querySelector('[data-act="up"]').onclick = () => {
-          if (idx === 0) return;
-          lastPromptSnapshot = JSON.stringify(state.selected);
-          [state.selected[idx - 1], state.selected[idx]] = [state.selected[idx], state.selected[idx - 1]];
-          renderAll();
-        };
-        row.querySelector('[data-act="down"]').onclick = () => {
-          if (idx >= state.selected.length - 1) return;
-          lastPromptSnapshot = JSON.stringify(state.selected);
-          [state.selected[idx + 1], state.selected[idx]] = [state.selected[idx], state.selected[idx + 1]];
-          renderAll();
-        };
-        row.querySelector('[data-act="del"]').onclick = () => {
-          lastPromptSnapshot = JSON.stringify(state.selected);
-          state.selected.splice(idx, 1);
-          renderAll();
-        };
-        list.appendChild(row);
-      });
-    }
-
-    function normalizeText(s) {
-      return String(s || "").replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
-    }
-
-    function extractCandidates(raw) {
-      const labelMap = getLabelMap();
-      const wrapped = /<tr[\s>]/i.test(raw) && !/<table[\s>]/i.test(raw)
-        ? `<table><tbody>${raw}</tbody></table>`
-        : raw;
-
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(wrapped, "text/html");
-      const seen = new Set();
-      const out = [];
-
-      const pushPair = (rawTag, rawLabel, category = "取込") => {
-        const tag = cleanTag(rawTag);
-        if (!tag || seen.has(tag)) return;
-        seen.add(tag);
-        const label = normalizeText(rawLabel).slice(0, 60);
-        out.push({
-          checked: true,
-          tag,
-          label: label || labelMap.get(tag) || "",
-          category: normalizeText(category) || "取込"
-        });
-      };
-
-      // 1) column-1〜column-4 構造の行を最優先で抽出
-      const rows = [...doc.querySelectorAll("tr")];
-      for (const tr of rows) {
-        const c1 = tr.querySelector(".column-1");
-        const c2 = tr.querySelector(".column-2");
-        const c3 = tr.querySelector(".column-3");
-        const c4 = tr.querySelector(".column-4");
-
-        if (c3 && c4) {
-          const cat = c2 ? normalizeText(c2.textContent) : "取込";
-          const label = normalizeText(c3.textContent);
-          const tagCell = normalizeText(c4.textContent).replace(/\.+$/, "");
-          for (const part of tagCell.split(/[,、]+/)) {
-            pushPair(part, label, cat);
-          }
-          continue;
-        }
-
-        const cells = [...tr.querySelectorAll("th, td")].map(td => normalizeText(td.textContent)).filter(Boolean);
-        if (cells.length >= 2) {
-          const cleaned = /^\d{1,3}$/.test(cells[0]) ? cells.slice(1) : cells;
-          const enCell = cleaned.find(c => cleanTag(c) !== "");
-          if (!enCell) continue;
-          const jpCandidates = cleaned.filter(c => c !== enCell && /[ぁ-んァ-ヶ一-龠]/.test(c));
-          let cat = "取込";
-          let label = "";
-          if (jpCandidates.length >= 2) {
-            const sorted = [...jpCandidates].sort((a, b) => a.length - b.length);
-            cat = sorted[0].length <= 8 ? sorted[0] : "取込";
-            label = sorted[sorted.length - 1];
-          } else if (jpCandidates.length === 1) {
-            label = jpCandidates[0];
-            if (/^[ぁ-んァ-ヶ一-龠]{1,6}$/.test(cleaned[0]) && cleaned[0] !== label) cat = cleaned[0];
-          }
-          for (const part of enCell.replace(/\.+$/, "").split(/[,、]+/)) {
-            pushPair(part, label, cat);
-          }
-        }
-      }
-
-      if (out.length > 0) return out;
-
-      // 2) 表がない場合のフォールバック
-      const text = (doc.body ? (doc.body.innerText || doc.body.textContent) : raw) || "";
-      for (const line of text.split(/\n+/)) {
-        const s = line.trim();
-        if (!s) continue;
-        const m1 = s.match(/^([a-z0-9][a-z0-9 _-]{0,58})\s*[,\t|:：\-ー]\s*(.+?[ぁ-んァ-ヶ一-龠].*)$/i);
-        if (m1) { pushPair(m1[1], m1[2]); continue; }
-        const m2 = s.match(/^([a-z0-9][a-z0-9 _-]{0,58})\s*[（(](.+?[ぁ-んァ-ヶ一-龠].*?)[）)]/i);
-        if (m2) { pushPair(m2[1], m2[2]); continue; }
-        for (const chunk of s.split(/[,、]+/)) pushPair(chunk, "");
-      }
-      return out;
-    }
-
-    function cleanTag(s) {
-      const tag = String(s || "")
-        .replace(/^[-*・\d.)\s]+/, "")
-        .replace(/[()[\]{}]/g, "")
-        .replace(/:\d+(\.\d+)?$/g, "")
-        .replace(/\.+$/g, "")
-        .trim()
-        .toLowerCase();
-      if (!tag || tag.length > 60) return "";
-      if (!/^[a-z0-9][a-z0-9 _-]*$/.test(tag)) return "";
-      return tag;
-    }
-
-    function renderDrafts() {
-      const list = document.getElementById("draftList");
-      const info = document.getElementById("draftLimitInfo");
-      const moreBtn = document.getElementById("showMoreDraftsBtn");
-      document.getElementById("draftCount").textContent = String(drafts.length);
-      list.innerHTML = "";
-
-      if (!drafts.length) {
-        list.innerHTML = `<div class="status">仮登録データはありません。</div>`;
-        info.textContent = "";
-        moreBtn.classList.add("hidden");
-        return;
-      }
-
-      const visible = drafts.slice(0, draftRenderLimit);
-      visible.forEach((d, i) => {
-        const el = document.createElement("div");
-        el.className = "draft-item";
-        el.innerHTML = `
-          <input type="checkbox" ${d.checked ? "checked" : ""} style="width:20px;height:20px;margin-top:6px;" />
-          <div class="draft-fields">
-            <input type="text" value="${escapeAttr(d.tag)}" placeholder="英語タグ" />
-            <input type="text" value="${escapeAttr(d.label)}" placeholder="日本語訳" />
-            <input type="text" value="${escapeAttr(d.category)}" placeholder="カテゴリ" />
-          </div>
-        `;
-        const [chk, tagIn, lblIn, catIn] = [
-          el.querySelector('input[type="checkbox"]'),
-          ...el.querySelectorAll('input[type="text"]')
-        ];
-        chk.onchange = () => { drafts[i].checked = chk.checked; };
-        tagIn.oninput = () => { drafts[i].tag = tagIn.value.trim().toLowerCase(); };
-        lblIn.oninput = () => { drafts[i].label = lblIn.value; };
-        catIn.oninput = () => { drafts[i].category = catIn.value || "取込"; };
-        list.appendChild(el);
-      });
-
-      const remain = drafts.length - visible.length;
-      if (remain > 0) {
-        moreBtn.classList.remove("hidden");
-        info.textContent = `${visible.length} / ${drafts.length} 件表示中（残り ${remain} 件）`;
-      } else {
-        moreBtn.classList.add("hidden");
-        info.textContent = `全 ${drafts.length} 件表示中`;
-      }
-    }
-
-    function escapeHtml(s) {
-      return String(s ?? "").replace(/[&<>"']/g, c => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[c]));
-    }
-
-    function escapeAttr(s) { return escapeHtml(s).replace(/`/g, "&#96;"); }
-
-    document.querySelectorAll(".seg-btn").forEach(btn => {
-      btn.onclick = () => { state.mode = btn.dataset.mode; renderAll(); };
-    });
-
-    document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
-        ["build", "import", "dict"].forEach(name => {
-          document.getElementById(`tab-${name}`).classList.toggle("hidden", btn.dataset.tab !== name);
-        });
-      };
-    });
-
-    document.getElementById("clearSelectedBtn").onclick = () => {
-      lastPromptSnapshot = JSON.stringify(state.selected);
-      state.selected = [];
-      renderAll();
-    };
-
-    document.getElementById("undoBtn").onclick = () => {
-      if (!lastPromptSnapshot) return;
-      state.selected = JSON.parse(lastPromptSnapshot);
-      lastPromptSnapshot = "";
-      renderAll();
-      toast("元に戻しました");
-    };
-
-    document.getElementById("copyBtn").onclick = async () => {
-      const text = formatPrompt();
-      if (!text) return toast("空です");
-      try { await navigator.clipboard.writeText(text); toast("コピー完了"); } catch (_) { toast("コピー失敗"); }
-    };
-
-    document.getElementById("extractBtn").onclick = () => {
-      const raw = document.getElementById("rawInput").value;
-      draftRenderLimit = DRAFT_PAGE_SIZE;
-      drafts = extractCandidates(raw);
-      renderDrafts();
-      document.getElementById("importStatus").textContent = `${drafts.length}件の候補を抽出しました。`;
-    };
-
-    document.getElementById("showMoreDraftsBtn").onclick = () => {
-      draftRenderLimit += DRAFT_PAGE_SIZE;
-      renderDrafts();
-    };
-
-    document.getElementById("clearRawBtn").onclick = () => {
-      document.getElementById("rawInput").value = "";
-      drafts = [];
-      draftRenderLimit = DRAFT_PAGE_SIZE;
-      renderDrafts();
-    };
-
-    document.getElementById("checkAllBtn").onclick = () => { drafts.forEach(d => d.checked = true); renderDrafts(); };
-    document.getElementById("uncheckAllBtn").onclick = () => { drafts.forEach(d => d.checked = false); renderDrafts(); };
-
-    document.getElementById("commitDraftsBtn").onclick = () => {
-      const targets = drafts.filter(d => d.checked && d.tag);
-      if (!targets.length) return toast("対象なし");
-      const indexByTag = new Map(state.dict.map((d, i) => [d.tag.toLowerCase(), i]));
-      let added = 0, updated = 0;
-
-      for (const t of targets) {
-        const key = t.tag.toLowerCase();
-        if (indexByTag.has(key)) {
-          const idx = indexByTag.get(key);
-          if (t.label) state.dict[idx].label = t.label;
-          if (t.category) state.dict[idx].category = t.category;
-          updated++;
-        } else {
-          state.dict.push({ tag: t.tag, label: t.label || "", category: t.category || "取込" });
-          indexByTag.set(key, state.dict.length - 1);
-          added++;
-        }
-      }
-      drafts = drafts.filter(d => !d.checked);
-      renderDrafts();
-      renderAll();
-      toast(`追加${added} / 更新${updated}`);
-    };
-
-    document.getElementById("addDictBtn").onclick = () => {
-      const tag = document.getElementById("newTag").value.trim().toLowerCase();
-      const label = document.getElementById("newLabel").value.trim();
-      const category = document.getElementById("newCategory").value.trim() || "その他";
-      if (!tag) return toast("英語タグ必須");
-      const existing = state.dict.find(d => d.tag.toLowerCase() === tag);
-      if (existing) { existing.label = label || existing.label; existing.category = category; toast("既存タグを更新"); }
-      else { state.dict.push({ tag, label, category }); toast("辞書に追加"); }
-      document.getElementById("newTag").value = "";
-      document.getElementById("newLabel").value = "";
-      renderAll();
-    };
-
-    document.getElementById("exportJsonBtn").onclick = () => {
-      const blob = new Blob([JSON.stringify(state.dict, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "prompt-dict.json";
-      a.click();
-      URL.revokeObjectURL(url);
-      toast("JSON書き出し");
-    };
-
-    document.getElementById("importJsonFile").onchange = async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        const parsed = JSON.parse(await file.text());
-        if (!Array.isArray(parsed)) throw new Error("配列ではありません");
-        state.dict = parsed;
-        renderAll();
-        toast("JSON読み込み完了");
-      } catch (_) { toast("JSON読込エラー"); }
-      e.target.value = "";
-    };
-
-    document.getElementById("applyJsonAreaBtn").onclick = () => {
-      try {
-        const parsed = JSON.parse(document.getElementById("jsonArea").value);
-        if (!Array.isArray(parsed)) throw new Error("配列ではありません");
-        state.dict = parsed;
-        renderAll();
-        toast("JSON反映完了");
-      } catch (_) { toast("JSON形式エラー"); }
-    };
-
-    document.getElementById("resetDictBtn").onclick = () => {
-      state.dict = structuredClone(DEFAULT_DICT);
-      renderAll();
-      toast("初期辞書に戻しました");
-    };
-
-    renderAll();
-    renderDrafts();
-  </script>
-</body>
-</html>
