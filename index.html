@@ -128,4 +128,730 @@
       border: 1px solid var(--border);
       background: var(--panel-2);
       color: var(--text);
-      border-radius: 9
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .cat-chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tag-chip {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 10px;
+      text-align: left;
+      cursor: pointer;
+      min-width: 96px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tag-chip.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .tag-en { font-size: 13px; font-weight: 600; }
+    .tag-jp { font-size: 11px; color: var(--muted); }
+
+    body.mode-en .tag-jp { display: none; }
+    body.mode-jp .tag-en { display: none; }
+    body.mode-jp .tag-jp { font-size: 13px; color: var(--text); font-weight: 600; }
+
+    .selected-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sel-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .sel-meta { min-width: 0; flex: 1; }
+    .sel-tag { font-size: 13px; font-weight: 700; word-break: break-all; }
+    .sel-jp { font-size: 11px; color: var(--muted); }
+
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: 16px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .btn.ok { background: rgba(46, 204, 113, 0.18); border-color: var(--ok); color: #b8f5cf; }
+    .btn.danger { background: rgba(255, 107, 107, 0.16); border-color: var(--danger); color: #ffb8b8; }
+    .btn.sm { padding: 5px 8px; font-size: 12px; }
+
+    textarea, input[type="text"], select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+    }
+
+    textarea { min-height: 110px; resize: vertical; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    @media (max-width: 600px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .draft-item {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 8px;
+      align-items: start;
+    }
+
+    .draft-fields {
+      display: grid;
+      grid-template-columns: 1.2fr 1.2fr 0.9fr;
+      gap: 6px;
+    }
+
+    @media (max-width: 640px) {
+      .draft-fields { grid-template-columns: 1fr; }
+    }
+
+    .dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: rgba(23, 26, 33, 0.97);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 10px 12px calc(10px + var(--safe-bottom));
+    }
+
+    .dock-inner {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .preview-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.45;
+      max-height: 76px;
+      overflow-y: auto;
+      margin-bottom: 8px;
+      word-break: break-word;
+    }
+
+    .dock-actions {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 8px;
+    }
+
+    .status { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body class="mode-both">
+  <header>
+    <h1>Prompt Builder JP</h1>
+    <div class="seg-group" aria-label="表示モード">
+      <button class="seg-btn active" data-mode="both">英+日</button>
+      <button class="seg-btn" data-mode="jp">日のみ</button>
+      <button class="seg-btn" data-mode="en">英のみ</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="nav-tabs">
+      <button class="tab-btn active" data-tab="build">構築</button>
+      <button class="tab-btn" data-tab="import">HTML抽出・仮登録</button>
+      <button class="tab-btn" data-tab="dict">辞書・JSON</button>
+    </div>
+
+    <!-- 構築タブ -->
+    <section id="tab-build">
+      <div class="card">
+        <div class="cat-bar" id="catBar"></div>
+        <div class="chips" id="dictChips"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:13px;">選択中（重み・並び替え）</strong>
+          <button class="btn sm danger" id="clearSelectedBtn">選択クリア</button>
+        </div>
+        <div class="selected-list" id="selectedList"></div>
+      </div>
+    </section>
+
+    <!-- HTML抽出・仮登録タブ -->
+    <section id="tab-import" class="hidden">
+      <div class="card">
+        <strong style="font-size:13px;display:block;margin-bottom:6px;">HTML / テキスト貼り付け抽出</strong>
+        <textarea id="rawInput" placeholder="ページのHTMLソース、表、または tag:日本語訳 / tag,日本語訳 の行を貼り付け..."></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+          <button class="btn primary" id="extractBtn">候補を抽出</button>
+          <button class="btn" id="clearRawBtn">入力クリア</button>
+        </div>
+        <div class="status" id="importStatus">表（&lt;tr&gt;）や「英語：日本語」を優先抽出し、既存辞書の訳も自動補完します。</div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+          <strong style="font-size:13px;">仮登録チェック（<span id="draftCount">0</span>件）</strong>
+          <div style="display:flex;gap:6px;">
+            <button class="btn sm" id="checkAllBtn">全選択</button>
+            <button class="btn sm" id="uncheckAllBtn">全解除</button>
+            <button class="btn sm ok" id="commitDraftsBtn">チェック分を辞書へ登録</button>
+          </div>
+        </div>
+        <div id="draftList"></div>
+      </div>
+    </section>
+
+    <!-- 辞書・JSONタブ -->
+    <section id="tab-dict" class="hidden">
+      <div class="card">
+        <strong style="font-size:13px;display:block;margin-bottom:8px;">タグを手動追加</strong>
+        <div class="grid-2">
+          <input type="text" id="newTag" placeholder="英語タグ (例: cowboy shot)" />
+          <input type="text" id="newLabel" placeholder="日本語訳 (例: 膝上)" />
+        </div>
+        <div class="grid-2">
+          <input type="text" id="newCategory" placeholder="カテゴリ (例: 構図)" value="構図" />
+          <button class="btn primary" id="addDictBtn">辞書に追加</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong style="font-size:13px;display:block;margin-bottom:8px;">JSONバックアップ / 復元</strong>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <button class="btn" id="exportJsonBtn">JSON書き出し</button>
+          <label class="btn" style="cursor:pointer;">
+            JSON読み込み
+            <input type="file" id="importJsonFile" accept=".json,application/json" class="hidden" />
+          </label>
+          <button class="btn danger" id="resetDictBtn">初期辞書に戻す</button>
+        </div>
+        <textarea id="jsonArea" placeholder="JSONの直接編集・貼り付け用"></textarea>
+        <div style="margin-top:8px;">
+          <button class="btn sm primary" id="applyJsonAreaBtn">テキスト欄のJSONを反映</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 下部固定プレビュー -->
+  <div class="dock">
+    <div class="dock-inner">
+      <div class="preview-box" id="promptPreview"></div>
+      <div class="dock-actions">
+        <button class="btn primary" id="copyBtn">ワンタップコピー</button>
+        <button class="btn sm" id="undoBtn">戻す</button>
+        <span class="status" id="toast" style="margin:0;align-self:center;"></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "prompt_builder_jp_v1";
+
+    const DEFAULT_DICT = [
+      { tag: "masterpiece", label: "最高傑作・高品質", category: "画質" },
+      { tag: "best quality", label: "最良品質", category: "画質" },
+      { tag: "1girl", label: "少女1人", category: "人数" },
+      { tag: "cowboy shot", label: "膝上（カウボーイショット）", category: "構図" },
+      { tag: "upper body", label: "上半身", category: "構図" },
+      { tag: "full body", label: "全身", category: "構図" },
+      { tag: "from above", label: "見下ろし", category: "構図" },
+      { tag: "smile", label: "微笑み", category: "表情" },
+      { tag: "looking at viewer", label: "カメラ目線", category: "表情" },
+      { tag: "school uniform", label: "制服", category: "衣装" },
+      { tag: "cinematic lighting", label: "映画的ライティング", category: "照明" }
+    ];
+
+    let state = loadState();
+    let activeCategory = "すべて";
+    let drafts = [];
+    let lastPromptSnapshot = "";
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.dict) && Array.isArray(parsed.selected)) {
+            return {
+              dict: parsed.dict,
+              selected: parsed.selected,
+              mode: parsed.mode || "both"
+            };
+          }
+        }
+      } catch (_) {}
+      return { dict: structuredClone(DEFAULT_DICT), selected: [], mode: "both" };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { el.textContent = ""; }, 2200);
+    }
+
+    function formatPrompt() {
+      return state.selected.map(item => {
+        const w = Number(item.weight ?? 1);
+        if (Math.abs(w - 1) < 0.001) return item.tag;
+        return `(${item.tag}:${w.toFixed(1)})`;
+      }).join(", ");
+    }
+
+    function getLabelMap() {
+      const map = new Map();
+      for (const d of state.dict) {
+        if (d.label) map.set(d.tag.toLowerCase(), d.label);
+      }
+      return map;
+    }
+
+    function renderAll() {
+      document.body.className = `mode-${state.mode}`;
+      document.querySelectorAll(".seg-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.mode === state.mode);
+      });
+
+      const categories = ["すべて", ...new Set(state.dict.map(d => d.category || "その他"))];
+      if (!categories.includes(activeCategory)) activeCategory = "すべて";
+
+      const catBar = document.getElementById("catBar");
+      catBar.innerHTML = "";
+      for (const cat of categories) {
+        const btn = document.createElement("button");
+        btn.className = "cat-chip" + (cat === activeCategory ? " active" : "");
+        btn.textContent = cat;
+        btn.onclick = () => { activeCategory = cat; renderAll(); };
+        catBar.appendChild(btn);
+      }
+
+      const selectedSet = new Set(state.selected.map(s => s.tag.toLowerCase()));
+      const chips = document.getElementById("dictChips");
+      chips.innerHTML = "";
+      const filtered = activeCategory === "すべて"
+        ? state.dict
+        : state.dict.filter(d => (d.category || "その他") === activeCategory);
+
+      for (const item of filtered) {
+        const btn = document.createElement("button");
+        btn.className = "tag-chip" + (selectedSet.has(item.tag.toLowerCase()) ? " selected" : "");
+        btn.innerHTML = `<span class="tag-en">${escapeHtml(item.tag)}</span><span class="tag-jp">${escapeHtml(item.label || "（未訳）")}</span>`;
+        btn.onclick = () => toggleSelect(item);
+        chips.appendChild(btn);
+      }
+
+      renderSelected();
+      document.getElementById("promptPreview").textContent = formatPrompt() || "（タグを選択してください）";
+      document.getElementById("jsonArea").value = JSON.stringify(state.dict, null, 2);
+      saveState();
+    }
+
+    function toggleSelect(item) {
+      lastPromptSnapshot = JSON.stringify(state.selected);
+      const idx = state.selected.findIndex(s => s.tag.toLowerCase() === item.tag.toLowerCase());
+      if (idx >= 0) {
+        state.selected.splice(idx, 1);
+      } else {
+        state.selected.push({ tag: item.tag, label: item.label || "", weight: 1.0 });
+      }
+      renderAll();
+    }
+
+    function renderSelected() {
+      const list = document.getElementById("selectedList");
+      list.innerHTML = "";
+      if (!state.selected.length) {
+        list.innerHTML = `<div class="status">上のチップをタップして追加してください。</div>`;
+        return;
+      }
+
+      state.selected.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "sel-row";
+        const w = Number(item.weight ?? 1).toFixed(1);
+        row.innerHTML = `
+          <div class="sel-meta">
+            <div class="sel-tag">${escapeHtml(item.tag)} <span style="color:var(--accent);">(${w})</span></div>
+            <div class="sel-jp">${escapeHtml(item.label || "日本語訳なし")}</div>
+          </div>
+          <div class="ctrl-row">
+            <button class="btn sm" data-act="minus">-0.1</button>
+            <button class="btn sm" data-act="plus">+0.1</button>
+            <button class="btn sm" data-act="up">↑</button>
+            <button class="btn sm" data-act="down">↓</button>
+            <button class="btn sm danger" data-act="del">×</button>
+          </div>
+        `;
+        row.querySelector('[data-act="minus"]').onclick = () => {
+          lastPromptSnapshot = JSON.stringify(state.selected);
+          item.weight = Math.max(0.1, Number((Number(item.weight || 1) - 0.1).toFixed(1)));
+          renderAll();
+        };
+        row.querySelector('[data-act="plus"]').onclick = () => {
+          lastPromptSnapshot = JSON.stringify(state.selected);
+          item.weight = Math.min(2.0, Number((Number(item.weight || 1) + 0.1).toFixed(1)));
+          renderAll();
+        };
+        row.querySelector('[data-act="up"]').onclick = () => {
+          if (idx === 0) return;
+          lastPromptSnapshot = JSON.stringify(state.selected);
+          [state.selected[idx - 1], state.selected[idx]] = [state.selected[idx], state.selected[idx - 1]];
+          renderAll();
+        };
+        row.querySelector('[data-act="down"]').onclick = () => {
+          if (idx >= state.selected.length - 1) return;
+          lastPromptSnapshot = JSON.stringify(state.selected);
+          [state.selected[idx + 1], state.selected[idx]] = [state.selected[idx], state.selected[idx + 1]];
+          renderAll();
+        };
+        row.querySelector('[data-act="del"]').onclick = () => {
+          lastPromptSnapshot = JSON.stringify(state.selected);
+          state.selected.splice(idx, 1);
+          renderAll();
+        };
+        list.appendChild(row);
+      });
+    }
+
+    function extractCandidates(raw) {
+      const labelMap = getLabelMap();
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(raw, "text/html");
+
+      const seen = new Set();
+      const out = [];
+
+      const normalizeCell = (el) =>
+        String(el.innerText || el.textContent || "")
+          .replace(/[\r\n]+/g, "")
+          .replace(/\s+/g, " ")
+          .trim();
+
+      const pushPair = (rawTag, rawLabel, category = "取込") => {
+        const tag = cleanTag(rawTag);
+        if (!tag || seen.has(tag)) return;
+        seen.add(tag);
+        const label = String(rawLabel || "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 60);
+        out.push({
+          checked: true,
+          tag,
+          label: label || labelMap.get(tag) || "",
+          category
+        });
+      };
+
+      // 1) withballoons 系の 4列表（番号 / カテゴリ / 日本語 / 英語）に対応
+      doc.querySelectorAll("tr").forEach(tr => {
+        const cells = [...tr.querySelectorAll("th, td")].map(normalizeCell).filter(Boolean);
+        if (cells.length < 2) return;
+
+        const cleaned = /^\d{1,3}$/.test(cells[0]) ? cells.slice(1) : cells;
+        const cat = cleaned.length >= 3 && /^[ぁ-んァ-ヶ一-龠]{1,8}$/.test(cleaned[0]) ? cleaned[0] : "取込";
+
+        const enCell = cleaned.find(c => cleanTag(c) !== "");
+        const jpCell = cleaned.find(c => c !== enCell && /[ぁ-んァ-ヶ一-龠]/.test(c));
+
+        if (enCell) {
+          pushPair(enCell, jpCell || "", cat);
+        }
+      });
+
+      // 2) 表以外のテキスト行（tag: 日本語 / tag, 日本語 / tag（日本語））
+      const text = (doc.body ? (doc.body.innerText || doc.body.textContent) : raw) || "";
+      for (const line of text.split(/\n+/)) {
+        const s = line.trim();
+        if (!s) continue;
+
+        const m1 = s.match(/^([a-z0-9][a-z0-9 _-]{0,58})\s*[,\t|:：\-ー]\s*(.+?[ぁ-んァ-ヶ一-龠].*)$/i);
+        if (m1) {
+          pushPair(m1[1], m1[2]);
+          continue;
+        }
+
+        const m2 = s.match(/^([a-z0-9][a-z0-9 _-]{0,58})\s*[（(](.+?[ぁ-んァ-ヶ一-龠].*?)[）)]/i);
+        if (m2) {
+          pushPair(m2[1], m2[2]);
+          continue;
+        }
+
+        for (const chunk of s.split(/[,、]+/)) {
+          pushPair(chunk, "");
+        }
+      }
+
+      return out;
+    }
+
+    function cleanTag(s) {
+      const tag = String(s || "")
+        .replace(/^[-*・\d.)\s]+/, "")
+        .replace(/[()[\]{}]/g, "")
+        .replace(/:\d+(\.\d+)?$/g, "")
+        .trim()
+        .toLowerCase();
+      if (!tag || tag.length > 60) return "";
+      if (!/^[a-z0-9][a-z0-9 _-]*$/.test(tag)) return "";
+      return tag;
+    }
+
+    function renderDrafts() {
+      const list = document.getElementById("draftList");
+      document.getElementById("draftCount").textContent = String(drafts.length);
+      list.innerHTML = "";
+      if (!drafts.length) {
+        list.innerHTML = `<div class="status">仮登録データはありません。</div>`;
+        return;
+      }
+      drafts.forEach((d, i) => {
+        const el = document.createElement("div");
+        el.className = "draft-item";
+        el.innerHTML = `
+          <input type="checkbox" ${d.checked ? "checked" : ""} style="width:20px;height:20px;margin-top:6px;" />
+          <div class="draft-fields">
+            <input type="text" value="${escapeAttr(d.tag)}" placeholder="英語タグ" />
+            <input type="text" value="${escapeAttr(d.label)}" placeholder="日本語訳" />
+            <input type="text" value="${escapeAttr(d.category)}" placeholder="カテゴリ" />
+          </div>
+        `;
+        const [chk, tagIn, lblIn, catIn] = [
+          el.querySelector('input[type="checkbox"]'),
+          ...el.querySelectorAll('input[type="text"]')
+        ];
+        chk.onchange = () => { drafts[i].checked = chk.checked; };
+        tagIn.oninput = () => { drafts[i].tag = tagIn.value.trim().toLowerCase(); };
+        lblIn.oninput = () => { drafts[i].label = lblIn.value; };
+        catIn.oninput = () => { drafts[i].category = catIn.value || "取込"; };
+        list.appendChild(el);
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function escapeAttr(s) {
+      return escapeHtml(s).replace(/`/g, "&#96;");
+    }
+
+    // イベント登録
+    document.querySelectorAll(".seg-btn").forEach(btn => {
+      btn.onclick = () => { state.mode = btn.dataset.mode; renderAll(); };
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+        ["build", "import", "dict"].forEach(name => {
+          document.getElementById(`tab-${name}`).classList.toggle("hidden", btn.dataset.tab !== name);
+        });
+      };
+    });
+
+    document.getElementById("clearSelectedBtn").onclick = () => {
+      lastPromptSnapshot = JSON.stringify(state.selected);
+      state.selected = [];
+      renderAll();
+    };
+
+    document.getElementById("undoBtn").onclick = () => {
+      if (!lastPromptSnapshot) return;
+      state.selected = JSON.parse(lastPromptSnapshot);
+      lastPromptSnapshot = "";
+      renderAll();
+      toast("元に戻しました");
+    };
+
+    document.getElementById("copyBtn").onclick = async () => {
+      const text = formatPrompt();
+      if (!text) return toast("空です");
+      try {
+        await navigator.clipboard.writeText(text);
+        toast("コピー完了");
+      } catch (_) {
+        toast("コピー失敗");
+      }
+    };
+
+    document.getElementById("extractBtn").onclick = () => {
+      const raw = document.getElementById("rawInput").value;
+      drafts = extractCandidates(raw);
+      renderDrafts();
+      document.getElementById("importStatus").textContent = `${drafts.length}件の候補を抽出しました。`;
+    };
+
+    document.getElementById("clearRawBtn").onclick = () => {
+      document.getElementById("rawInput").value = "";
+      drafts = [];
+      renderDrafts();
+    };
+
+    document.getElementById("checkAllBtn").onclick = () => { drafts.forEach(d => d.checked = true); renderDrafts(); };
+    document.getElementById("uncheckAllBtn").onclick = () => { drafts.forEach(d => d.checked = false); renderDrafts(); };
+
+    document.getElementById("commitDraftsBtn").onclick = () => {
+      const targets = drafts.filter(d => d.checked && d.tag);
+      if (!targets.length) return toast("対象なし");
+      const indexByTag = new Map(state.dict.map((d, i) => [d.tag.toLowerCase(), i]));
+      let added = 0, updated = 0;
+
+      for (const t of targets) {
+        const key = t.tag.toLowerCase();
+        if (indexByTag.has(key)) {
+          const idx = indexByTag.get(key);
+          if (t.label) state.dict[idx].label = t.label;
+          if (t.category) state.dict[idx].category = t.category;
+          updated++;
+        } else {
+          state.dict.push({ tag: t.tag, label: t.label || "", category: t.category || "取込" });
+          indexByTag.set(key, state.dict.length - 1);
+          added++;
+        }
+      }
+      drafts = drafts.filter(d => !d.checked);
+      renderDrafts();
+      renderAll();
+      toast(`追加${added} / 更新${updated}`);
+    };
+
+    document.getElementById("addDictBtn").onclick = () => {
+      const tag = document.getElementById("newTag").value.trim().toLowerCase();
+      const label = document.getElementById("newLabel").value.trim();
+      const category = document.getElementById("newCategory").value.trim() || "その他";
+      if (!tag) return toast("英語タグ必須");
+      const existing = state.dict.find(d => d.tag.toLowerCase() === tag);
+      if (existing) {
+        existing.label = label || existing.label;
+        existing.category = category;
+        toast("既存タグを更新");
+      } else {
+        state.dict.push({ tag, label, category });
+        toast("辞書に追加");
+      }
+      document.getElementById("newTag").value = "";
+      document.getElementById("newLabel").value = "";
+      renderAll();
+    };
+
+    document.getElementById("exportJsonBtn").onclick = () => {
+      const blob = new Blob([JSON.stringify(state.dict, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "prompt-dict.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      toast("JSON書き出し");
+    };
+
+    document.getElementById("importJsonFile").onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (!Array.isArray(parsed)) throw new Error("配列ではありません");
+        state.dict = parsed;
+        renderAll();
+        toast("JSON読み込み完了");
+      } catch (err) {
+        toast("JSON読込エラー");
+      }
+      e.target.value = "";
+    };
+
+    document.getElementById("applyJsonAreaBtn").onclick = () => {
+      try {
+        const parsed = JSON.parse(document.getElementById("jsonArea").value);
+        if (!Array.isArray(parsed)) throw new Error("配列ではありません");
+        state.dict = parsed;
+        renderAll();
+        toast("JSON反映完了");
+      } catch (_) {
+        toast("JSON形式エラー");
+      }
+    };
+
+    document.getElementById("resetDictBtn").onclick = () => {
+      state.dict = structuredClone(DEFAULT_DICT);
+      renderAll();
+      toast("初期辞書に戻しました");
+    };
+
+    renderAll();
+    renderDrafts();
+  </script>
+</body>
+</html>
