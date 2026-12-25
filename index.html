@@ -201,6 +201,13 @@
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
     @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
 
+    .batch-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
     .draft-item {
       border: 1px solid var(--border);
       background: var(--panel-2);
@@ -345,6 +352,10 @@
           <select id="dictCatFilter" style="width:auto;min-width:120px;font-size:13px;padding:6px 8px;"></select>
         </div>
         <input type="search" id="dictSearch" placeholder="英語タグ・日本語訳・カテゴリで検索..." style="margin-bottom:8px;" />
+        <div class="batch-row">
+          <input type="text" id="batchCategoryInput" placeholder="絞り込み中のタグに一括設定するカテゴリ (例: 画質)" />
+          <button class="btn ok" id="batchCategoryBtn">一括変更</button>
+        </div>
         <div id="dictManageList"></div>
         <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap;">
           <button class="btn sm" id="showMoreDictBtn">さらに表示</button>
@@ -459,6 +470,22 @@
       });
     }
 
+    function getFilteredDictEntries() {
+      const q = dictSearchQuery.trim().toLowerCase();
+      return state.dict
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => {
+          const cat = item.category || "その他";
+          if (dictManageCategory !== "すべて" && cat !== dictManageCategory) return false;
+          if (!q) return true;
+          return (
+            String(item.tag || "").toLowerCase().includes(q) ||
+            String(item.label || "").toLowerCase().includes(q) ||
+            String(cat).toLowerCase().includes(q)
+          );
+        });
+    }
+
     function renderAll() {
       document.body.className = `mode-${state.mode}`;
       document.querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === state.mode));
@@ -510,20 +537,7 @@
         select.appendChild(opt);
       }
 
-      const q = dictSearchQuery.trim().toLowerCase();
-      const entries = state.dict
-        .map((item, idx) => ({ item, idx }))
-        .filter(({ item }) => {
-          const cat = item.category || "その他";
-          if (dictManageCategory !== "すべて" && cat !== dictManageCategory) return false;
-          if (!q) return true;
-          return (
-            String(item.tag || "").toLowerCase().includes(q) ||
-            String(item.label || "").toLowerCase().includes(q) ||
-            String(cat).toLowerCase().includes(q)
-          );
-        });
-
+      const entries = getFilteredDictEntries();
       document.getElementById("dictCount").textContent = String(entries.length);
       const list = document.getElementById("dictManageList");
       const info = document.getElementById("dictLimitInfo");
@@ -900,6 +914,19 @@
       document.getElementById("newTag").value = "";
       document.getElementById("newLabel").value = "";
       renderAll();
+    };
+
+    document.getElementById("batchCategoryBtn").onclick = () => {
+      const nextCat = document.getElementById("batchCategoryInput").value.trim();
+      if (!nextCat) return toast("カテゴリを入力してください");
+      const targets = getFilteredDictEntries();
+      if (!targets.length) return toast("対象タグがありません");
+      for (const { idx } of targets) {
+        state.dict[idx].category = nextCat;
+      }
+      dictManageCategory = nextCat;
+      renderAll();
+      toast(`${targets.length}件を「${nextCat}」に変更`);
     };
 
     document.getElementById("dictSearch").oninput = (e) => {
