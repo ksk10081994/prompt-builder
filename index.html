@@ -17,7 +17,6 @@
       --accent-soft: rgba(79, 140, 255, 0.16);
       --border: #2c3342;
       --ok: #2ecc71;
-      --warn: #f5b041;
       --danger: #ff6b6b;
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
@@ -196,17 +195,12 @@
       padding: 9px 10px;
     }
 
-    textarea { min-height: 110px; resize: vertical; }
+    textarea { min-height: 120px; resize: vertical; }
 
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
     @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
 
-    .batch-row {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
+    .batch-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 8px; }
 
     .draft-item {
       border: 1px solid var(--border);
@@ -234,12 +228,7 @@
       gap: 6px;
     }
 
-    .dict-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
+    .dict-actions { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 
     .dock {
       position: fixed;
@@ -286,8 +275,8 @@
   <main>
     <div class="nav-tabs">
       <button class="tab-btn active" data-tab="build">構築</button>
-      <button class="tab-btn" data-tab="import">HTML抽出・仮登録</button>
-      <button class="tab-btn" data-tab="dict">辞書・JSON</button>
+      <button class="tab-btn" data-tab="import">ペースト追加</button>
+      <button class="tab-btn" data-tab="dict">辞書管理</button>
     </div>
 
     <section id="tab-build">
@@ -307,13 +296,14 @@
 
     <section id="tab-import" class="hidden">
       <div class="card">
-        <strong style="font-size:13px;display:block;margin-bottom:6px;">HTML / テキスト貼り付け抽出</strong>
-        <textarea id="rawInput" placeholder="&lt;tr&gt;&lt;td class=&quot;column-1&quot;&gt;..."></textarea>
+        <strong style="font-size:13px;display:block;margin-bottom:6px;">HTML / 表 / テキストをペーストして追加</strong>
+        <textarea id="rawInput" placeholder="HTML表、TSV（81\tおっぱい\t...）、または tag, 日本語訳 をそのまま貼り付け"></textarea>
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
-          <button class="btn primary" id="extractBtn">候補を抽出</button>
+          <button class="btn ok" id="quickMergeBtn">そのまま辞書へ追加</button>
+          <button class="btn primary" id="extractBtn">候補を確認してから登録</button>
           <button class="btn" id="clearRawBtn">入力クリア</button>
         </div>
-        <div class="status" id="importStatus">column-1〜4 の表構造を優先抽出し、複数タグも分割します。</div>
+        <div class="status" id="importStatus">既存辞書は消えず、新規タグは追加・既存タグは翻訳/カテゴリを更新します。</div>
       </div>
 
       <div class="card">
@@ -364,18 +354,14 @@
       </div>
 
       <div class="card">
-        <strong style="font-size:13px;display:block;margin-bottom:8px;">JSONバックアップ / 復元</strong>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <strong style="font-size:13px;display:block;margin-bottom:8px;">バックアップ / 復元</strong>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn" id="exportJsonBtn">JSON書き出し</button>
           <label class="btn" style="cursor:pointer;">
             JSON読み込み
             <input type="file" id="importJsonFile" accept=".json,application/json" class="hidden" />
           </label>
           <button class="btn danger" id="resetDictBtn">初期辞書に戻す</button>
-        </div>
-        <textarea id="jsonArea" placeholder="JSONの直接編集・貼り付け用"></textarea>
-        <div style="margin-top:8px;">
-          <button class="btn sm primary" id="applyJsonAreaBtn">テキスト欄のJSONを反映</button>
         </div>
       </div>
     </section>
@@ -401,14 +387,86 @@
       { tag: "masterpiece", label: "最高傑作・高品質", category: "画質" },
       { tag: "best quality", label: "最良品質", category: "画質" },
       { tag: "1girl", label: "少女1人", category: "人数" },
-      { tag: "cowboy shot", label: "膝上（カウボーイショット）", category: "構図" },
-      { tag: "upper body", label: "上半身", category: "構図" },
-      { tag: "full body", label: "全身", category: "構図" },
-      { tag: "from above", label: "見下ろし", category: "構図" },
+      { tag: "cowboy shot", label: "太ももから上", category: "距離" },
+      { tag: "upper body", label: "上半身", category: "距離" },
+      { tag: "full body", label: "全身を写す", category: "距離" },
+      { tag: "from above", label: "見下ろし", category: "アングル" },
       { tag: "smile", label: "微笑み", category: "表情" },
       { tag: "looking at viewer", label: "カメラ目線", category: "表情" },
       { tag: "school uniform", label: "制服", category: "衣装" },
-      { tag: "cinematic lighting", label: "映画的ライティング", category: "照明" }
+      { tag: "cinematic lighting", label: "映画的ライティング", category: "照明" },
+      // AIプロンプト辞典：構図・カメラアングル
+      { tag: "face on focus", label: "顔に焦点を当てる", category: "距離" },
+      { tag: "whole body", label: "全身", category: "距離" },
+      { tag: "portrait shot", label: "ポートレート（顔から胸まで）", category: "距離" },
+      { tag: "bust shot", label: "胸から上", category: "距離" },
+      { tag: "waist-up shot", label: "腰から上", category: "距離" },
+      { tag: "knee-up shot", label: "ひざから上", category: "距離" },
+      { tag: "wide shot", label: "引きの構図", category: "距離" },
+      { tag: "medium shot", label: "ミディアムショット（腰あたりから上）", category: "距離" },
+      { tag: "medium close-up", label: "胸から上のやや寄り", category: "距離" },
+      { tag: "knees-up composition", label: "ひざから上の構図", category: "距離" },
+      { tag: "close-up of hands", label: "手元のアップ", category: "距離" },
+      { tag: "wide interior shot", label: "室内全体を写す引きの構図", category: "距離" },
+      { tag: "from front", label: "正面から", category: "アングル" },
+      { tag: "from above, overhead shot", label: "上からのアングル", category: "アングル" },
+      { tag: "from below", label: "下からのアングル", category: "アングル" },
+      { tag: "from behind", label: "後ろからのアングル", category: "アングル" },
+      { tag: "from side", label: "横からのアングル", category: "アングル" },
+      { tag: "dutch angle", label: "斜めに傾いたショット", category: "アングル" },
+      { tag: "distant view", label: "遠景", category: "アングル" },
+      { tag: "wide shot, landscape", label: "広角", category: "アングル" },
+      { tag: "long shot", label: "遠くから全体を写すショット（ロングショット）", category: "アングル" },
+      { tag: "overlook", label: "高所からの眺め", category: "アングル" },
+      { tag: "panorama", label: "パノラマ、全景", category: "アングル" },
+      { tag: "aerial view", label: "空中写真、空からの眺め", category: "アングル" },
+      { tag: "bird's-eye view", label: "鳥瞰図、上からの眺め", category: "アングル" },
+      { tag: "partially underwater shot", label: "水面の上と下を同時に写す構図（半水中ショット）", category: "アングル" },
+      { tag: "from outside", label: "外側から覗くような視点", category: "アングル" },
+      { tag: "pov", label: "自分視点", category: "アングル" },
+      { tag: "cctv camera overlay, timestamp, recording indicator", label: "録画風", category: "アングル" },
+      { tag: "close-up face", label: "顔のアップ", category: "アングル" },
+      { tag: "extreme close-up face", label: "顔のどアップ", category: "アングル" },
+      { tag: "close-up lips", label: "口のアップ", category: "アングル" },
+      { tag: "side view", label: "横から見た姿", category: "アングル" },
+      { tag: "back view", label: "後ろ姿", category: "アングル" },
+      { tag: "eye-level shot", label: "目線の高さから", category: "アングル" },
+      { tag: "low-angle shot", label: "ローアングル（あおり）", category: "アングル" },
+      { tag: "high-angle shot", label: "ハイアングル（見下ろし）", category: "アングル" },
+      { tag: "directly from above", label: "真上から", category: "アングル" },
+      { tag: "directly from below", label: "真下から", category: "アングル" },
+      { tag: "worm's-eye view", label: "地面すれすれから見上げる", category: "アングル" },
+      { tag: "three-quarter view", label: "斜め前から", category: "アングル" },
+      { tag: "rear three-quarter view", label: "斜め後ろから", category: "アングル" },
+      { tag: "over-the-shoulder shot", label: "肩越しのショット", category: "アングル" },
+      { tag: "profile shot", label: "真横からのショット", category: "アングル" },
+      { tag: "centered composition", label: "中央に置いた構図", category: "アングル" },
+      { tag: "off-center composition", label: "中心をずらした構図", category: "アングル" },
+      { tag: "silhouette pose", label: "シルエットのポーズ", category: "アングル" },
+      { tag: "dynamic foreshortening", label: "手前を大きく見せる迫力ある遠近", category: "アングル" },
+      { tag: "point-of-view shot", label: "一人称視点", category: "アングル" },
+      { tag: "rear view", label: "後ろからの眺め", category: "アングル" },
+      { tag: "overhead table view", label: "テーブルを真上から", category: "アングル" },
+      { tag: "aerial view of terrain", label: "地形の空撮", category: "アングル" },
+      { tag: "negative space", label: "余白を大きくとった構図", category: "アングル" },
+      { tag: "shallow depth of field", label: "背景を大きくぼかす（被写界深度を浅く）", category: "アングル" },
+      { tag: "straight-on", label: "真正面から（被写体と同じ高さで正面に）", category: "アングル" },
+      // おっぱい系
+      { tag: "flat chest", label: "ちっぱい(まな板)", category: "おっぱい" },
+      { tag: "small breasts", label: "ちっぱい(貧乳)", category: "おっぱい" },
+      { tag: "sideboob", label: "横乳", category: "おっぱい" },
+      { tag: "underboob", label: "下乳", category: "おっぱい" },
+      { tag: "large breasts", label: "巨乳", category: "おっぱい" },
+      { tag: "gigantic breasts", label: "超乳", category: "おっぱい" },
+      { tag: "super strong super huge gigantic breasts", label: "超爆乳", category: "おっぱい" },
+      { tag: "huge breasts", label: "爆乳", category: "おっぱい" },
+      { tag: "pointy breasts", label: "尖った乳 先端が上を向いているような形", category: "おっぱい" },
+      { tag: "medium breasts", label: "普通", category: "おっぱい" },
+      { tag: "cleavage between breasts", label: "胸の谷間", category: "おっぱい" },
+      { tag: "small areola", label: "小さい乳輪", category: "おっぱい" },
+      { tag: "big areola", label: "大きい乳輪", category: "おっぱい" },
+      { tag: "areola slip", label: "乳輪見え", category: "おっぱい" },
+      { tag: "light pink nipples", label: "淡いピンクの乳首", category: "おっぱい" }
     ];
 
     let state = loadState();
@@ -470,6 +528,29 @@
       });
     }
 
+    function mergeItemsIntoDict(items) {
+      const indexByTag = new Map(state.dict.map((d, i) => [d.tag.toLowerCase(), i]));
+      let added = 0, updated = 0;
+      for (const t of items) {
+        const key = String(t.tag || "").trim().toLowerCase();
+        if (!key) continue;
+        const label = String(t.label || "").trim();
+        const category = String(t.category || "取込").trim() || "取込";
+        if (indexByTag.has(key)) {
+          const idx = indexByTag.get(key);
+          if (label) state.dict[idx].label = label;
+          if (category && category !== "取込") state.dict[idx].category = category;
+          syncSelectedWithDict(state.dict[idx].tag, key, state.dict[idx].label);
+          updated++;
+        } else {
+          state.dict.push({ tag: key, label, category });
+          indexByTag.set(key, state.dict.length - 1);
+          added++;
+        }
+      }
+      return { added, updated };
+    }
+
     function getFilteredDictEntries() {
       const q = dictSearchQuery.trim().toLowerCase();
       return state.dict
@@ -522,7 +603,6 @@
       renderSelected();
       renderDictManage(categories);
       document.getElementById("promptPreview").textContent = formatPrompt() || "（タグを選択してください）";
-      document.getElementById("jsonArea").value = JSON.stringify(state.dict, null, 2);
       saveState();
     }
 
@@ -683,7 +763,7 @@
         const tag = cleanTag(rawTag);
         if (!tag || seen.has(tag)) return;
         seen.add(tag);
-        const label = normalizeText(rawLabel).slice(0, 60);
+        const label = normalizeText(rawLabel).slice(0, 80);
         out.push({
           checked: true,
           tag,
@@ -692,55 +772,67 @@
         });
       };
 
-      const rows = [...doc.querySelectorAll("tr")];
-      for (const tr of rows) {
-        const c2 = tr.querySelector(".column-2");
-        const c3 = tr.querySelector(".column-3");
-        const c4 = tr.querySelector(".column-4");
-
-        if (c3 && c4) {
-          const cat = c2 ? normalizeText(c2.textContent) : "取込";
-          const label = normalizeText(c3.textContent);
-          const tagCell = normalizeText(c4.textContent).replace(/\.+$/, "");
-          for (const part of tagCell.split(/[,、]+/)) {
-            pushPair(part, label, cat);
-          }
-          continue;
+      // 1) AIプロンプト辞典 article.item 構造
+      const articles = [...doc.querySelectorAll("article.item")];
+      for (const art of articles) {
+        const promptEl = art.querySelector(".item-prompt");
+        const descEl = art.querySelector(".item-desc");
+        const tagEl = art.querySelector(".item-tags .tag");
+        if (promptEl) {
+          const cat = tagEl ? normalizeText(tagEl.textContent) : "取込";
+          const label = descEl ? normalizeText(descEl.textContent) : "";
+          pushPair(promptEl.textContent, label, cat);
         }
+      }
 
-        const cells = [...tr.querySelectorAll("th, td")].map(td => normalizeText(td.textContent)).filter(Boolean);
-        if (cells.length >= 2) {
-          const cleaned = /^\d{1,3}$/.test(cells[0]) ? cells.slice(1) : cells;
-          const enCell = cleaned.find(c => cleanTag(c) !== "");
-          if (!enCell) continue;
-          const jpCandidates = cleaned.filter(c => c !== enCell && /[ぁ-んァ-ヶ一-龠]/.test(c));
-          let cat = "取込";
-          let label = "";
-          if (jpCandidates.length >= 2) {
-            const sorted = [...jpCandidates].sort((a, b) => a.length - b.length);
-            cat = sorted[0].length <= 8 ? sorted[0] : "取込";
-            label = sorted[sorted.length - 1];
-          } else if (jpCandidates.length === 1) {
-            label = jpCandidates[0];
-            if (/^[ぁ-んァ-ヶ一-龠]{1,6}$/.test(cleaned[0]) && cleaned[0] !== label) cat = cleaned[0];
+      // 2) column-1〜column-4 / 通常テーブル
+      if (out.length === 0) {
+        const rows = [...doc.querySelectorAll("tr")];
+        for (const tr of rows) {
+          const c2 = tr.querySelector(".column-2");
+          const c3 = tr.querySelector(".column-3");
+          const c4 = tr.querySelector(".column-4");
+          if (c3 && c4) {
+            const cat = c2 ? normalizeText(c2.textContent) : "取込";
+            const label = normalizeText(c3.textContent);
+            const tagCell = normalizeText(c4.textContent).replace(/\.+$/, "");
+            for (const part of tagCell.split(/[,、]+/)) pushPair(part, label, cat);
+            continue;
           }
-          for (const part of enCell.replace(/\.+$/, "").split(/[,、]+/)) {
-            pushPair(part, label, cat);
+          const cells = [...tr.querySelectorAll("th, td")].map(td => normalizeText(td.textContent)).filter(Boolean);
+          if (cells.length >= 2) {
+            const cleaned = /^\d{1,3}$/.test(cells[0]) ? cells.slice(1) : cells;
+            const enCell = cleaned.find(c => cleanTag(c) !== "");
+            if (!enCell) continue;
+            const jpCandidates = cleaned.filter(c => c !== enCell && /[ぁ-んァ-ヶ一-龠]/.test(c));
+            const label = jpCandidates[jpCandidates.length - 1] || "";
+            const cat = jpCandidates.length >= 2 ? jpCandidates[0] : "取込";
+            for (const part of enCell.replace(/\.+$/, "").split(/[,、]+/)) pushPair(part, label, cat);
           }
         }
       }
 
-      if (out.length > 0) return out;
-
-      const text = (doc.body ? (doc.body.innerText || doc.body.textContent) : raw) || "";
-      for (const line of text.split(/\n+/)) {
-        const s = line.trim();
-        if (!s) continue;
-        const m1 = s.match(/^([a-z0-9][a-z0-9 _-]{0,58})\s*[,\t|:：\-ー]\s*(.+?[ぁ-んァ-ヶ一-龠].*)$/i);
-        if (m1) { pushPair(m1[1], m1[2]); continue; }
-        const m2 = s.match(/^([a-z0-9][a-z0-9 _-]{0,58})\s*[（(](.+?[ぁ-んァ-ヶ一-龠].*?)[）)]/i);
-        if (m2) { pushPair(m2[1], m2[2]); continue; }
-        for (const chunk of s.split(/[,、]+/)) pushPair(chunk, "");
+      // 3) TSV / テキスト行フォールバック（複数行にまたがる日本語訳も結合）
+      if (out.length === 0) {
+        const text = (doc.body ? (doc.body.innerText || doc.body.textContent) : raw) || "";
+        const rawLines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const mergedLines = [];
+        for (const line of rawLines) {
+          if (/^\d+\s+/.test(line) || mergedLines.length === 0) mergedLines.push(line);
+          else mergedLines[mergedLines.length - 1] += " " + line;
+        }
+        for (const line of mergedLines) {
+          const tsv = line.match(/^\d+\t([^\t]+)\t([^\t]+)\t(.+)$/);
+          if (tsv) {
+            for (const part of tsv[3].replace(/\.+$/, "").split(/[,、]+/)) pushPair(part, tsv[2], tsv[1]);
+            continue;
+          }
+          const m1 = line.match(/^([a-z0-9][a-z0-9 _-]{0,65})\s*[,\t|:：\-ー]\s*(.+?[ぁ-んァ-ヶ一-龠].*)$/i);
+          if (m1) { pushPair(m1[1], m1[2]); continue; }
+          const m2 = line.match(/^([a-z0-9][a-z0-9 _-]{0,65})\s*[（(](.+?[ぁ-んァ-ヶ一-龠].*?)[）)]/i);
+          if (m2) { pushPair(m2[1], m2[2]); continue; }
+          for (const chunk of line.split(/[,、]+/)) pushPair(chunk, "");
+        }
       }
       return out;
     }
@@ -753,7 +845,7 @@
         .replace(/\.+$/g, "")
         .trim()
         .toLowerCase();
-      if (!tag || tag.length > 60) return "";
+      if (!tag || tag.length > 80) return "";
       if (!/^[a-z0-9][a-z0-9 _-]*$/.test(tag)) return "";
       return tag;
     }
@@ -846,6 +938,16 @@
       try { await navigator.clipboard.writeText(text); toast("コピー完了"); } catch (_) { toast("コピー失敗"); }
     };
 
+    document.getElementById("quickMergeBtn").onclick = () => {
+      const raw = document.getElementById("rawInput").value;
+      const items = extractCandidates(raw);
+      if (!items.length) return toast("抽出できるタグがありません");
+      const { added, updated } = mergeItemsIntoDict(items);
+      renderAll();
+      document.getElementById("importStatus").textContent = `追加${added}件 / 更新${updated}件（合計${state.dict.length}件）`;
+      toast(`追加${added} / 更新${updated}`);
+    };
+
     document.getElementById("extractBtn").onclick = () => {
       const raw = document.getElementById("rawInput").value;
       draftRenderLimit = DRAFT_PAGE_SIZE;
@@ -872,22 +974,7 @@
     document.getElementById("commitDraftsBtn").onclick = () => {
       const targets = drafts.filter(d => d.checked && d.tag);
       if (!targets.length) return toast("対象なし");
-      const indexByTag = new Map(state.dict.map((d, i) => [d.tag.toLowerCase(), i]));
-      let added = 0, updated = 0;
-
-      for (const t of targets) {
-        const key = t.tag.toLowerCase();
-        if (indexByTag.has(key)) {
-          const idx = indexByTag.get(key);
-          if (t.label) state.dict[idx].label = t.label;
-          if (t.category) state.dict[idx].category = t.category;
-          updated++;
-        } else {
-          state.dict.push({ tag: t.tag, label: t.label || "", category: t.category || "取込" });
-          indexByTag.set(key, state.dict.length - 1);
-          added++;
-        }
-      }
+      const { added, updated } = mergeItemsIntoDict(targets);
       drafts = drafts.filter(d => !d.checked);
       renderDrafts();
       renderAll();
@@ -899,21 +986,11 @@
       const label = document.getElementById("newLabel").value.trim();
       const category = document.getElementById("newCategory").value.trim() || "その他";
       if (!tag) return toast("英語タグ必須");
-      const existing = state.dict.find(d => d.tag.toLowerCase() === tag);
-      if (existing) {
-        const oldTag = existing.tag;
-        existing.tag = tag;
-        existing.label = label || existing.label;
-        existing.category = category;
-        syncSelectedWithDict(oldTag, tag, existing.label);
-        toast("既存タグを更新");
-      } else {
-        state.dict.push({ tag, label, category });
-        toast("辞書に追加");
-      }
+      const { added } = mergeItemsIntoDict([{ tag, label, category }]);
       document.getElementById("newTag").value = "";
       document.getElementById("newLabel").value = "";
       renderAll();
+      toast(added ? "辞書に追加" : "既存タグを更新");
     };
 
     document.getElementById("batchCategoryBtn").onclick = () => {
@@ -921,9 +998,7 @@
       if (!nextCat) return toast("カテゴリを入力してください");
       const targets = getFilteredDictEntries();
       if (!targets.length) return toast("対象タグがありません");
-      for (const { idx } of targets) {
-        state.dict[idx].category = nextCat;
-      }
+      for (const { idx } of targets) state.dict[idx].category = nextCat;
       dictManageCategory = nextCat;
       renderAll();
       toast(`${targets.length}件を「${nextCat}」に変更`);
@@ -963,21 +1038,11 @@
       try {
         const parsed = JSON.parse(await file.text());
         if (!Array.isArray(parsed)) throw new Error("配列ではありません");
-        state.dict = parsed;
+        const { added, updated } = mergeItemsIntoDict(parsed);
         renderAll();
-        toast("JSON読み込み完了");
+        toast(`JSONマージ完了（+${added} / 更新${updated}）`);
       } catch (_) { toast("JSON読込エラー"); }
       e.target.value = "";
-    };
-
-    document.getElementById("applyJsonAreaBtn").onclick = () => {
-      try {
-        const parsed = JSON.parse(document.getElementById("jsonArea").value);
-        if (!Array.isArray(parsed)) throw new Error("配列ではありません");
-        state.dict = parsed;
-        renderAll();
-        toast("JSON反映完了");
-      } catch (_) { toast("JSON形式エラー"); }
     };
 
     document.getElementById("resetDictBtn").onclick = () => {
