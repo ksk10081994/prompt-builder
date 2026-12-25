@@ -812,13 +812,17 @@
         }
       }
 
-      // 3) TSV / テキスト行フォールバック（複数行にまたがる日本語訳も結合）
+      // 3) TSV / テキスト行フォールバック（複数行にまたがる日本語訳だけ結合）
       if (out.length === 0) {
         const text = (doc.body ? (doc.body.innerText || doc.body.textContent) : raw) || "";
         const rawLines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         const mergedLines = [];
+        const isNewEntry = (line) =>
+          /^\d+\s+/.test(line) ||
+          /^[a-z0-9][a-z0-9 _-]{0,65}\s*[,\t|:：\-ー（(]/i.test(line);
+
         for (const line of rawLines) {
-          if (/^\d+\s+/.test(line) || mergedLines.length === 0) mergedLines.push(line);
+          if (isNewEntry(line) || mergedLines.length === 0) mergedLines.push(line);
           else mergedLines[mergedLines.length - 1] += " " + line;
         }
         for (const line of mergedLines) {
