@@ -612,20 +612,38 @@
         });
       };
 
-      // 1) withballoons 系の 4列表（番号 / カテゴリ / 日本語 / 英語）に対応
+      // 1) withballoons 系の表（番号 / カテゴリ / 日本語訳 / 英語タグ）を列位置・長さで判定
       doc.querySelectorAll("tr").forEach(tr => {
         const cells = [...tr.querySelectorAll("th, td")].map(normalizeCell).filter(Boolean);
         if (cells.length < 2) return;
 
         const cleaned = /^\d{1,3}$/.test(cells[0]) ? cells.slice(1) : cells;
-        const cat = cleaned.length >= 3 && /^[ぁ-んァ-ヶ一-龠]{1,8}$/.test(cleaned[0]) ? cleaned[0] : "取込";
-
         const enCell = cleaned.find(c => cleanTag(c) !== "");
-        const jpCell = cleaned.find(c => c !== enCell && /[ぁ-んァ-ヶ一-龠]/.test(c));
+        if (!enCell) return;
 
-        if (enCell) {
-          pushPair(enCell, jpCell || "", cat);
+        const jpCandidates = cleaned.filter(c => c !== enCell && /[ぁ-んァ-ヶ一-龠]/.test(c));
+        let cat = "取込";
+        let label = "";
+
+        if (jpCandidates.length >= 2) {
+          // 短い方をカテゴリ、長い方を日本語訳とみなす（例: 「衣装」と「サッカーユニフォーム」）
+          const sorted = [...jpCandidates].sort((a, b) => a.length - b.length);
+          cat = sorted[0].length <= 8 ? sorted[0] : "取込";
+          label = sorted[sorted.length - 1];
+        } else if (jpCandidates.length === 1) {
+          const only = jpCandidates[0];
+          if (cleaned.length >= 3 && /^[ぁ-んァ-ヶ一-龠]{1,4}$/.test(only) && cleaned[0] === only) {
+            cat = only;
+            label = "";
+          } else {
+            label = only;
+            if (/^[ぁ-んァ-ヶ一-龠]{1,6}$/.test(cleaned[0]) && cleaned[0] !== only) {
+              cat = cleaned[0];
+            }
+          }
         }
+
+        pushPair(enCell, label, cat);
       });
 
       // 2) 表以外のテキスト行（tag: 日本語 / tag, 日本語 / tag（日本語））
