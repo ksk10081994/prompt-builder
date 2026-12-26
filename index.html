@@ -169,6 +169,33 @@
     .sel-jp { font-size: 11px; color: var(--muted); }
     .ctrl-row { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 
+    .neg-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .neg-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .neg-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .neg-name { font-size: 13px; font-weight: 700; }
+    .neg-text {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
     button, input, select, textarea { font-family: inherit; font-size: 16px; }
 
     .btn {
@@ -292,6 +319,24 @@
         </div>
         <div class="selected-list" id="selectedList"></div>
       </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:13px;">ネガティブ・プリセット（WAI-illustrious向け）</strong>
+          <button class="btn sm" id="toggleNegEditBtn">編集</button>
+        </div>
+        <div class="neg-list" id="negList"></div>
+        <div id="negEditor" class="hidden" style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
+          <div class="grid-2">
+            <input type="text" id="negNewName" placeholder="プリセット名 (例: WAIカスタム)" />
+            <button class="btn primary" id="addNegPresetBtn">プリセット追加</button>
+          </div>
+          <textarea id="negNewText" style="min-height:80px;" placeholder="ネガティブプロンプト本文"></textarea>
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <button class="btn sm danger" id="resetNegBtn">初期プリセットに戻す</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section id="tab-import" class="hidden">
@@ -382,6 +427,25 @@
     const STORAGE_KEY = "prompt_builder_jp_v1";
     const DRAFT_PAGE_SIZE = 300;
     const DICT_PAGE_SIZE = 200;
+
+    const DEFAULT_NEG_PRESETS = [
+      {
+        name: "WAI 基本",
+        text: "bad quality, worst quality, worst detail, sketch, censor"
+      },
+      {
+        name: "WAI 手・指・顔強化",
+        text: "bad quality, worst quality, worst detail, sketch, censor, bad anatomy, bad hands, bad fingers, extra fingers, missing fingers, fused fingers, too many fingers, mutated hands, ugly face, poorly drawn face, poorly drawn hands"
+      },
+      {
+        name: "WAI 文字・ロゴ・分割排除",
+        text: "bad quality, worst quality, worst detail, sketch, censor, text, watermark, signature, username, logo, artist name, multiple views, comic, split screen, border"
+      },
+      {
+        name: "WAI 実写・3D排除",
+        text: "bad quality, worst quality, worst detail, sketch, censor, 3d, realistic, photorealistic, photo, cgi, render"
+      }
+    ];
 
     const DEFAULT_DICT = [
       { tag: "masterpiece", label: "最高傑作・高品質", category: "画質" },
@@ -477,6 +541,7 @@
     let drafts = [];
     let draftRenderLimit = DRAFT_PAGE_SIZE;
     let lastPromptSnapshot = "";
+    let negEditMode = false;
 
     function loadState() {
       try {
@@ -484,11 +549,23 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed.dict) && Array.isArray(parsed.selected)) {
-            return { dict: parsed.dict, selected: parsed.selected, mode: parsed.mode || "both" };
+            return {
+              dict: parsed.dict,
+              selected: parsed.selected,
+              mode: parsed.mode || "both",
+              negPresets: Array.isArray(parsed.negPresets) && parsed.negPresets.length
+                ? parsed.negPresets
+                : structuredClone(DEFAULT_NEG_PRESETS)
+            };
           }
         }
       } catch (_) {}
-      return { dict: structuredClone(DEFAULT_DICT), selected: [], mode: "both" };
+      return {
+        dict: structuredClone(DEFAULT_DICT),
+        selected: [],
+        mode: "both",
+        negPresets: structuredClone(DEFAULT_NEG_PRESETS)
+      };
     }
 
     function saveState() {
@@ -601,9 +678,65 @@
       }
 
       renderSelected();
+      renderNegPresets();
       renderDictManage(categories);
       document.getElementById("promptPreview").textContent = formatPrompt() || "（タグを選択してください）";
       saveState();
+    }
+
+    function renderNegPresets() {
+      const list = document.getElementById("negList");
+      const editor = document.getElementById("negEditor");
+      document.getElementById("toggleNegEditBtn").textContent = negEditMode ? "完了" : "編集";
+      editor.classList.toggle("hidden", !negEditMode);
+      list.innerHTML = "";
+
+      state.negPresets.forEach((p, idx) => {
+        const el = document.createElement("div");
+        el.className = "neg-item";
+        if (negEditMode) {
+          el.innerHTML = `
+            <input type="text" value="${escapeAttr(p.name)}" placeholder="プリセット名" />
+            <textarea style="min-height:64px;">${escapeHtml(p.text)}</textarea>
+            <div class="dict-actions">
+              <button class="btn sm ok" data-act="save">保存</button>
+              <button class="btn sm danger" data-act="del">削除</button>
+            </div>
+          `;
+          const nameIn = el.querySelector('input[type="text"]');
+          const textIn = el.querySelector("textarea");
+          el.querySelector('[data-act="save"]').onclick = () => {
+            const name = nameIn.value.trim();
+            const text = textIn.value.trim();
+            if (!name || !text) return toast("名前と本文を入力してください");
+            state.negPresets[idx] = { name, text };
+            renderAll();
+            toast("プリセットを保存");
+          };
+          el.querySelector('[data-act="del"]').onclick = () => {
+            state.negPresets.splice(idx, 1);
+            renderAll();
+            toast("プリセットを削除");
+          };
+        } else {
+          el.innerHTML = `
+            <div class="neg-head">
+              <span class="neg-name">${escapeHtml(p.name)}</span>
+              <button class="btn sm primary" data-act="copy">コピー</button>
+            </div>
+            <div class="neg-text">${escapeHtml(p.text)}</div>
+          `;
+          el.querySelector('[data-act="copy"]').onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(p.text);
+              toast(`「${p.name}」をコピー`);
+            } catch (_) {
+              toast("コピー失敗");
+            }
+          };
+        }
+        list.appendChild(el);
+      });
     }
 
     function renderDictManage(categories) {
@@ -926,6 +1059,28 @@
       lastPromptSnapshot = JSON.stringify(state.selected);
       state.selected = [];
       renderAll();
+    };
+
+    document.getElementById("toggleNegEditBtn").onclick = () => {
+      negEditMode = !negEditMode;
+      renderNegPresets();
+    };
+
+    document.getElementById("addNegPresetBtn").onclick = () => {
+      const name = document.getElementById("negNewName").value.trim();
+      const text = document.getElementById("negNewText").value.trim();
+      if (!name || !text) return toast("名前と本文を入力してください");
+      state.negPresets.push({ name, text });
+      document.getElementById("negNewName").value = "";
+      document.getElementById("negNewText").value = "";
+      renderAll();
+      toast("プリセットを追加");
+    };
+
+    document.getElementById("resetNegBtn").onclick = () => {
+      state.negPresets = structuredClone(DEFAULT_NEG_PRESETS);
+      renderAll();
+      toast("初期プリセットに戻しました");
     };
 
     document.getElementById("undoBtn").onclick = () => {
