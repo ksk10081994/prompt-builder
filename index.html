@@ -127,7 +127,7 @@
       font-weight: 600;
     }
 
-        .chips {
+    .chips {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
@@ -330,6 +330,24 @@
 
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:13px;">ポジティブ・プリセット</strong>
+          <button class="btn sm" id="togglePosEditBtn">編集</button>
+        </div>
+        <div class="neg-list" id="posList"></div>
+        <div id="posEditor" class="hidden" style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
+          <div class="grid-2">
+            <input type="text" id="posNewName" placeholder="プリセット名 (例: ピースでしゃがむ)" />
+            <button class="btn primary" id="addPosPresetBtn">プリセット追加</button>
+          </div>
+          <textarea id="posNewText" style="min-height:80px;" placeholder="例: 1girl, squatting, peace sign, looking at viewer, (smile:1.2)"></textarea>
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <button class="btn sm danger" id="resetPosBtn">初期プリセットに戻す</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
           <strong style="font-size:13px;">ネガティブ・プリセット（WAI-illustrious向け）</strong>
           <button class="btn sm" id="toggleNegEditBtn">編集</button>
         </div>
@@ -455,6 +473,17 @@
       }
     ];
 
+    const DEFAULT_POS_PRESETS = [
+      {
+        name: "ピースでしゃがむ",
+        text: "1girl, squatting, peace sign, v, looking at viewer, smile"
+      },
+      {
+        name: "WAI 立ち絵基本",
+        text: "masterpiece, best quality, 1girl, cowboy shot, looking at viewer"
+      }
+    ];
+
     const DEFAULT_DICT = [
       { tag: "masterpiece", label: "最高傑作・高品質", category: "画質" },
       { tag: "best quality", label: "最良品質", category: "画質" },
@@ -467,7 +496,6 @@
       { tag: "looking at viewer", label: "カメラ目線", category: "表情" },
       { tag: "school uniform", label: "制服", category: "衣装" },
       { tag: "cinematic lighting", label: "映画的ライティング", category: "照明" },
-      // AIプロンプト辞典：構図・カメラアングル
       { tag: "face on focus", label: "顔に焦点を当てる", category: "距離" },
       { tag: "whole body", label: "全身", category: "距離" },
       { tag: "portrait shot", label: "ポートレート（顔から胸まで）", category: "距離" },
@@ -523,7 +551,6 @@
       { tag: "negative space", label: "余白を大きくとった構図", category: "アングル" },
       { tag: "shallow depth of field", label: "背景を大きくぼかす（被写界深度を浅く）", category: "アングル" },
       { tag: "straight-on", label: "真正面から（被写体と同じ高さで正面に）", category: "アングル" },
-      // おっぱい系
       { tag: "flat chest", label: "ちっぱい(まな板)", category: "おっぱい" },
       { tag: "small breasts", label: "ちっぱい(貧乳)", category: "おっぱい" },
       { tag: "sideboob", label: "横乳", category: "おっぱい" },
@@ -550,6 +577,7 @@
     let draftRenderLimit = DRAFT_PAGE_SIZE;
     let lastPromptSnapshot = "";
     let negEditMode = false;
+    let posEditMode = false;
 
     function loadState() {
       try {
@@ -563,7 +591,10 @@
               mode: parsed.mode || "both",
               negPresets: Array.isArray(parsed.negPresets) && parsed.negPresets.length
                 ? parsed.negPresets
-                : structuredClone(DEFAULT_NEG_PRESETS)
+                : structuredClone(DEFAULT_NEG_PRESETS),
+              posPresets: Array.isArray(parsed.posPresets) && parsed.posPresets.length
+                ? parsed.posPresets
+                : structuredClone(DEFAULT_POS_PRESETS)
             };
           }
         }
@@ -572,7 +603,8 @@
         dict: structuredClone(DEFAULT_DICT),
         selected: [],
         mode: "both",
-        negPresets: structuredClone(DEFAULT_NEG_PRESETS)
+        negPresets: structuredClone(DEFAULT_NEG_PRESETS),
+        posPresets: structuredClone(DEFAULT_POS_PRESETS)
       };
     }
 
@@ -686,10 +718,103 @@
       }
 
       renderSelected();
+      renderPosPresets();
       renderNegPresets();
       renderDictManage(categories);
       document.getElementById("promptPreview").textContent = formatPrompt() || "（タグを選択してください）";
       saveState();
+    }
+
+    function parsePresetTags(text) {
+      const labelMap = getLabelMap();
+      const out = [];
+      const seen = new Set();
+      for (const raw of String(text || "").split(/[,、\n]+/)) {
+        let s = raw.trim();
+        if (!s) continue;
+        let weight = 1.0;
+        const wm = s.match(/^\((.+):([0-9]+(?:\.[0-9]+)?)\)$/);
+        if (wm) {
+          s = wm[1].trim();
+          weight = Math.min(2.0, Math.max(0.1, Number(wm[2])));
+        }
+        const tag = s.replace(/[()[\]{}]/g, "").trim().toLowerCase();
+        if (!tag || seen.has(tag)) continue;
+        seen.add(tag);
+        out.push({ tag, label: labelMap.get(tag) || "", weight });
+      }
+      return out;
+    }
+
+    function applyPosPreset(text, mode = "replace") {
+      const items = parsePresetTags(text);
+      if (!items.length) return toast("有効なタグがありません");
+      lastPromptSnapshot = JSON.stringify(state.selected);
+      if (mode === "replace") {
+        state.selected = items;
+      } else {
+        const existing = new Set(state.selected.map(s => s.tag.toLowerCase()));
+        for (const it of items) {
+          if (!existing.has(it.tag)) {
+            state.selected.push(it);
+            existing.add(it.tag);
+          }
+        }
+      }
+      renderAll();
+      toast(mode === "replace" ? "プリセットを反映" : "プリセットを追記");
+    }
+
+    function renderPosPresets() {
+      const list = document.getElementById("posList");
+      const editor = document.getElementById("posEditor");
+      document.getElementById("togglePosEditBtn").textContent = posEditMode ? "完了" : "編集";
+      editor.classList.toggle("hidden", !posEditMode);
+      list.innerHTML = "";
+
+      state.posPresets.forEach((p, idx) => {
+        const el = document.createElement("div");
+        el.className = "neg-item";
+        if (posEditMode) {
+          el.innerHTML = `
+            <input type="text" value="${escapeAttr(p.name)}" placeholder="プリセット名" />
+            <textarea style="min-height:64px;">${escapeHtml(p.text)}</textarea>
+            <div class="dict-actions">
+              <button class="btn sm ok" data-act="save">保存</button>
+              <button class="btn sm danger" data-act="del">削除</button>
+            </div>
+          `;
+          const nameIn = el.querySelector('input[type="text"]');
+          const textIn = el.querySelector("textarea");
+          el.querySelector('[data-act="save"]').onclick = () => {
+            const name = nameIn.value.trim();
+            const text = textIn.value.trim();
+            if (!name || !text) return toast("名前と本文を入力してください");
+            state.posPresets[idx] = { name, text };
+            renderAll();
+            toast("プリセットを保存");
+          };
+          el.querySelector('[data-act="del"]').onclick = () => {
+            state.posPresets.splice(idx, 1);
+            renderAll();
+            toast("プリセットを削除");
+          };
+        } else {
+          el.innerHTML = `
+            <div class="neg-head">
+              <span class="neg-name">${escapeHtml(p.name)}</span>
+              <div style="display:flex;gap:6px;">
+                <button class="btn sm primary" data-act="replace">反映</button>
+                <button class="btn sm ok" data-act="append">追記</button>
+              </div>
+            </div>
+            <div class="neg-text">${escapeHtml(p.text)}</div>
+          `;
+          el.querySelector('[data-act="replace"]').onclick = () => applyPosPreset(p.text, "replace");
+          el.querySelector('[data-act="append"]').onclick = () => applyPosPreset(p.text, "append");
+        }
+        list.appendChild(el);
+      });
     }
 
     function renderNegPresets() {
@@ -913,7 +1038,6 @@
         });
       };
 
-      // 1) AIプロンプト辞典 article.item 構造
       const articles = [...doc.querySelectorAll("article.item")];
       for (const art of articles) {
         const promptEl = art.querySelector(".item-prompt");
@@ -926,7 +1050,6 @@
         }
       }
 
-      // 2) column-1〜column-4 / 通常テーブル
       if (out.length === 0) {
         const rows = [...doc.querySelectorAll("tr")];
         for (const tr of rows) {
@@ -953,7 +1076,6 @@
         }
       }
 
-      // 3) TSV / テキスト行フォールバック（複数行にまたがる日本語訳だけ結合）
       if (out.length === 0) {
         const text = (doc.body ? (doc.body.innerText || doc.body.textContent) : raw) || "";
         const rawLines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -1067,6 +1189,28 @@
       lastPromptSnapshot = JSON.stringify(state.selected);
       state.selected = [];
       renderAll();
+    };
+
+    document.getElementById("togglePosEditBtn").onclick = () => {
+      posEditMode = !posEditMode;
+      renderPosPresets();
+    };
+
+    document.getElementById("addPosPresetBtn").onclick = () => {
+      const name = document.getElementById("posNewName").value.trim();
+      const text = document.getElementById("posNewText").value.trim();
+      if (!name || !text) return toast("名前と本文を入力してください");
+      state.posPresets.push({ name, text });
+      document.getElementById("posNewName").value = "";
+      document.getElementById("posNewText").value = "";
+      renderAll();
+      toast("プリセットを追加");
+    };
+
+    document.getElementById("resetPosBtn").onclick = () => {
+      state.posPresets = structuredClone(DEFAULT_POS_PRESETS);
+      renderAll();
+      toast("初期プリセットに戻しました");
     };
 
     document.getElementById("toggleNegEditBtn").onclick = () => {
