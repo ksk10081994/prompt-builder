@@ -122,11 +122,22 @@
       cursor: pointer;
     }
 
+    .cat-chip.preset-tab {
+      border-color: rgba(46, 204, 113, 0.55);
+      color: #b8f5cf;
+    }
+
     .cat-chip.active {
       background: var(--accent);
       border-color: var(--accent);
       color: #fff;
       font-weight: 600;
+    }
+
+    .cat-chip.preset-tab.active {
+      background: var(--ok);
+      border-color: var(--ok);
+      color: #0f1115;
     }
 
     .chips {
@@ -154,12 +165,17 @@
     }
 
     .tag-chip.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .tag-chip.preset-chip { border-color: rgba(46, 204, 113, 0.55); background: rgba(46, 204, 113, 0.1); }
     .tag-en { font-size: 13px; font-weight: 600; }
     .tag-jp { font-size: 11px; color: var(--muted); }
 
     body.mode-en .tag-jp { display: none; }
     body.mode-jp .tag-en { display: none; }
     body.mode-jp .tag-jp { font-size: 13px; color: var(--text); font-weight: 600; }
+
+    /* プリセットチップは表示モードに関わらず名前を見せる */
+    .tag-chip.preset-chip .tag-en { display: block; color: #b8f5cf; }
+    .tag-chip.preset-chip .tag-jp { display: block; font-size: 11px; color: var(--muted); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     .selected-list { display: flex; flex-direction: column; gap: 8px; }
 
@@ -503,6 +519,7 @@
 
   <script>
     const STORAGE_KEY = "prompt_builder_jp_v1";
+    const PRESET_TAB_NAME = "プリセット";
     const DRAFT_PAGE_SIZE = 300;
     const DICT_PAGE_SIZE = 200;
 
@@ -748,39 +765,59 @@
       document.body.className = `mode-${state.mode}`;
       document.querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === state.mode));
 
-      const categories = ["すべて", ...new Set(state.dict.map(d => d.category || "その他"))];
-      if (!categories.includes(activeCategory)) activeCategory = "すべて";
-      if (!categories.includes(dictManageCategory)) dictManageCategory = "すべて";
+      const dictCategories = ["すべて", ...new Set(state.dict.map(d => d.category || "その他"))];
+      const topCategories = [PRESET_TAB_NAME, ...dictCategories];
+
+      if (!topCategories.includes(activeCategory)) activeCategory = "すべて";
+      if (!dictCategories.includes(dictManageCategory)) dictManageCategory = "すべて";
 
       const catBar = document.getElementById("catBar");
       catBar.innerHTML = "";
-      for (const cat of categories) {
+      for (const cat of topCategories) {
         const btn = document.createElement("button");
-        btn.className = "cat-chip" + (cat === activeCategory ? " active" : "");
+        const isPresetTab = cat === PRESET_TAB_NAME;
+        btn.className = "cat-chip"
+          + (isPresetTab ? " preset-tab" : "")
+          + (cat === activeCategory ? " active" : "");
         btn.textContent = cat;
         btn.onclick = () => { activeCategory = cat; renderAll(); };
         catBar.appendChild(btn);
       }
 
-      const selectedSet = new Set(state.selected.map(s => s.tag.toLowerCase()));
       const chips = document.getElementById("dictChips");
       chips.innerHTML = "";
-      const filtered = activeCategory === "すべて"
-        ? state.dict
-        : state.dict.filter(d => (d.category || "その他") === activeCategory);
 
-      for (const item of filtered) {
-        const btn = document.createElement("button");
-        btn.className = "tag-chip" + (selectedSet.has(item.tag.toLowerCase()) ? " selected" : "");
-        btn.innerHTML = `<span class="tag-en">${escapeHtml(item.tag)}</span><span class="tag-jp">${escapeHtml(item.label || "（未訳）")}</span>`;
-        btn.onclick = () => toggleSelect(item);
-        chips.appendChild(btn);
+      if (activeCategory === PRESET_TAB_NAME) {
+        if (!state.posPresets.length) {
+          chips.innerHTML = `<div class="status">ポジティブ・プリセットがありません。下の「ポジティブ・プリセット」欄から追加できます。</div>`;
+        } else {
+          for (const p of state.posPresets) {
+            const btn = document.createElement("button");
+            btn.className = "tag-chip preset-chip";
+            btn.innerHTML = `<span class="tag-en">${escapeHtml(p.name)}</span><span class="tag-jp">${escapeHtml(p.text)}</span>`;
+            btn.onclick = () => applyPosPreset(p.text, "replace");
+            chips.appendChild(btn);
+          }
+        }
+      } else {
+        const selectedSet = new Set(state.selected.map(s => s.tag.toLowerCase()));
+        const filtered = activeCategory === "すべて"
+          ? state.dict
+          : state.dict.filter(d => (d.category || "その他") === activeCategory);
+
+        for (const item of filtered) {
+          const btn = document.createElement("button");
+          btn.className = "tag-chip" + (selectedSet.has(item.tag.toLowerCase()) ? " selected" : "");
+          btn.innerHTML = `<span class="tag-en">${escapeHtml(item.tag)}</span><span class="tag-jp">${escapeHtml(item.label || "（未訳）")}</span>`;
+          btn.onclick = () => toggleSelect(item);
+          chips.appendChild(btn);
+        }
       }
 
       renderSelected();
       renderPosPresets();
       renderNegPresets();
-      renderDictManage(categories);
+      renderDictManage(dictCategories);
       document.getElementById("promptPreview").textContent = formatPrompt() || "（タグを選択してください）";
       saveState();
     }
