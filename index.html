@@ -18,6 +18,7 @@
       --border: #2c3342;
       --ok: #2ecc71;
       --danger: #ff6b6b;
+      --warn: #f1c40f;
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
@@ -71,7 +72,7 @@
 
     .nav-tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 6px;
       margin-bottom: 12px;
     }
@@ -81,10 +82,11 @@
       color: var(--muted);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 10px 6px;
-      font-size: 13px;
+      padding: 10px 4px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
     }
 
     .tab-btn.active {
@@ -176,6 +178,33 @@
     .sel-tag { font-size: 13px; font-weight: 700; word-break: break-all; }
     .sel-jp { font-size: 11px; color: var(--muted); }
     .ctrl-row { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+    .rev-list { display: flex; flex-direction: column; gap: 8px; }
+    .rev-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .rev-item.unknown { border-color: rgba(241, 196, 15, 0.5); }
+    .rev-badge {
+      display: inline-block;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .rev-badge.unknown {
+      background: rgba(241, 196, 15, 0.16);
+      color: var(--warn);
+    }
 
     .neg-list { display: flex; flex-direction: column; gap: 8px; }
 
@@ -310,6 +339,7 @@
   <main>
     <div class="nav-tabs">
       <button class="tab-btn active" data-tab="build">構築</button>
+      <button class="tab-btn" data-tab="reverse">逆引き</button>
       <button class="tab-btn" data-tab="import">ペースト追加</button>
       <button class="tab-btn" data-tab="dict">辞書管理</button>
     </div>
@@ -362,6 +392,28 @@
             <button class="btn sm danger" id="resetNegBtn">初期プリセットに戻す</button>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section id="tab-reverse" class="hidden">
+      <div class="card">
+        <strong style="font-size:13px;display:block;margin-bottom:6px;">プロンプト逆引き（英語 → 日本語訳）</strong>
+        <textarea id="revInput" style="min-height:110px;" placeholder="例: masterpiece, (cowboy shot:1.2), blush, unknown_tag"></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+          <button class="btn primary" id="revAnalyzeBtn">意味を調べる</button>
+          <button class="btn" id="revFromSelectedBtn">今の選択中を読み込む</button>
+          <button class="btn ok" id="revApplyBtn">選択中へ反映</button>
+          <button class="btn" id="revClearBtn">クリア</button>
+        </div>
+        <div class="status" id="revStatus">カンマ区切りのプロンプトを貼り付けると、登録済み辞書から日本語訳とカテゴリを表示します。</div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:13px;">解析結果（<span id="revCount">0</span>件）</strong>
+          <span class="status" id="revUnknownInfo" style="margin:0;"></span>
+        </div>
+        <div class="rev-list" id="revList"></div>
       </div>
     </section>
 
@@ -634,6 +686,14 @@
       return map;
     }
 
+    function getDictMap() {
+      const map = new Map();
+      for (const d of state.dict) {
+        map.set(d.tag.toLowerCase(), d);
+      }
+      return map;
+    }
+
     function syncSelectedWithDict(oldTag, newTag, newLabel) {
       const oldKey = String(oldTag || "").toLowerCase();
       const nextKey = String(newTag || "").toLowerCase();
@@ -744,6 +804,59 @@
         out.push({ tag, label: labelMap.get(tag) || "", weight });
       }
       return out;
+    }
+
+    function renderReverseLookup() {
+      const text = document.getElementById("revInput").value;
+      const items = parsePresetTags(text);
+      const dictMap = getDictMap();
+      const list = document.getElementById("revList");
+      const countEl = document.getElementById("revCount");
+      const unkEl = document.getElementById("revUnknownInfo");
+
+      list.innerHTML = "";
+      countEl.textContent = String(items.length);
+
+      if (!items.length) {
+        list.innerHTML = `<div class="status">上の入力欄にプロンプトを貼って「意味を調べる」を押してください。</div>`;
+        unkEl.textContent = "";
+        return;
+      }
+
+      let unknownCount = 0;
+      items.forEach(item => {
+        const entry = dictMap.get(item.tag);
+        const isUnknown = !entry;
+        if (isUnknown) unknownCount++;
+
+        const w = Number(item.weight ?? 1);
+        const wText = Math.abs(w - 1) < 0.001 ? "" : ` <span style="color:var(--accent);">(${w.toFixed(1)})</span>`;
+        const badge = isUnknown
+          ? `<span class="rev-badge unknown">未登録</span>`
+          : `<span class="rev-badge">${escapeHtml(entry.category || "その他")}</span>`;
+
+        const row = document.createElement("div");
+        row.className = "rev-item" + (isUnknown ? " unknown" : "");
+        row.innerHTML = `
+          <div class="sel-meta">
+            <div class="sel-tag">${escapeHtml(item.tag)}${wText}${badge}</div>
+            <div class="sel-jp">${escapeHtml(entry?.label || "辞書に日本語訳がありません")}</div>
+          </div>
+          ${isUnknown ? `<button class="btn sm ok" data-act="add">辞書へ</button>` : ""}
+        `;
+        if (isUnknown) {
+          row.querySelector('[data-act="add"]').onclick = () => {
+            document.getElementById("newTag").value = item.tag;
+            document.getElementById("newLabel").value = "";
+            document.querySelector('.tab-btn[data-tab="dict"]').click();
+            document.getElementById("newLabel").focus();
+            toast(`「${item.tag}」を辞書追加欄へ移動`);
+          };
+        }
+        list.appendChild(row);
+      });
+
+      unkEl.textContent = unknownCount > 0 ? `未登録 ${unknownCount}件` : "すべて登録済み";
     }
 
     function applyPosPreset(text, mode = "replace") {
@@ -1179,11 +1292,29 @@
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
-        ["build", "import", "dict"].forEach(name => {
+        ["build", "reverse", "import", "dict"].forEach(name => {
           document.getElementById(`tab-${name}`).classList.toggle("hidden", btn.dataset.tab !== name);
         });
       };
     });
+
+    document.getElementById("revAnalyzeBtn").onclick = renderReverseLookup;
+
+    document.getElementById("revFromSelectedBtn").onclick = () => {
+      document.getElementById("revInput").value = formatPrompt();
+      renderReverseLookup();
+    };
+
+    document.getElementById("revApplyBtn").onclick = () => {
+      const text = document.getElementById("revInput").value;
+      applyPosPreset(text, "replace");
+      document.querySelector('.tab-btn[data-tab="build"]').click();
+    };
+
+    document.getElementById("revClearBtn").onclick = () => {
+      document.getElementById("revInput").value = "";
+      renderReverseLookup();
+    };
 
     document.getElementById("clearSelectedBtn").onclick = () => {
       lastPromptSnapshot = JSON.stringify(state.selected);
@@ -1365,6 +1496,7 @@
 
     renderAll();
     renderDrafts();
+    renderReverseLookup();
   </script>
 </body>
 </html>
