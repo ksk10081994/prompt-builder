@@ -389,16 +389,21 @@
             <input type="text" id="sceneNewName" placeholder="名前 (例: 教室でピース)" />
             <input type="text" id="sceneNewText" placeholder="タグ (例: classroom, squatting, peace sign)" />
           </div>
-          <div style="display:flex;gap:8px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn sm ok" id="addScenePresetBtn">状況プリセットを追加</button>
+            <button class="btn sm primary" id="saveSelectedAsSceneBtn">選択中からプリセット追加</button>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
           <strong style="font-size:13px;">選択中（重み・並び替え）</strong>
-          <button class="btn sm danger" id="clearSelectedBtn">選択クリア</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input type="text" id="quickSceneName" placeholder="プリセット名 (任意)" style="width:150px;padding:5px 8px;font-size:12px;" />
+            <button class="btn sm ok" id="quickSaveSceneBtn">プリセット追加</button>
+            <button class="btn sm danger" id="clearSelectedBtn">選択クリア</button>
+          </div>
         </div>
         <div class="selected-list" id="selectedList"></div>
       </div>
@@ -671,6 +676,19 @@
         const w = Number(item.weight ?? 1);
         return Math.abs(w - 1) < 0.001 ? item.tag : `(${item.tag}:${w.toFixed(1)})`;
       }).join(", ");
+    }
+
+    function saveSelectedAsScenePreset(customName = "") {
+      const text = formatPrompt();
+      if (!text) return toast("先にチップを選択してください");
+      const name = (customName || "").trim()
+        || (state.selected.length > 1
+          ? `${state.selected[0].tag} ほか${state.selected.length - 1}件`
+          : state.selected[0].tag);
+      state.scenePresets.push({ name, text });
+      activeCategory = PRESET_TAB_NAME;
+      renderAll();
+      toast(`「${name}」をプリセット追加`);
     }
 
     function getLabelMap() {
@@ -1338,6 +1356,18 @@
       lastPromptSnapshot = JSON.stringify(state.selected);
       state.selected = [];
       renderAll();
+    };
+
+    document.getElementById("quickSaveSceneBtn").onclick = () => {
+      const input = document.getElementById("quickSceneName");
+      saveSelectedAsScenePreset(input.value);
+      input.value = "";
+    };
+
+    document.getElementById("saveSelectedAsSceneBtn").onclick = () => {
+      const input = document.getElementById("sceneNewName");
+      saveSelectedAsScenePreset(input.value);
+      input.value = "";
     };
 
     document.getElementById("addScenePresetBtn").onclick = () => {
