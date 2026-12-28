@@ -173,9 +173,25 @@
     body.mode-jp .tag-en { display: none; }
     body.mode-jp .tag-jp { font-size: 13px; color: var(--text); font-weight: 600; }
 
-    /* プリセットチップは表示モードに関わらず名前を見せる */
     .tag-chip.preset-chip .tag-en { display: block; color: #b8f5cf; }
-    .tag-chip.preset-chip .tag-jp { display: block; font-size: 11px; color: var(--muted); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tag-chip.preset-chip .tag-jp {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .scene-add-box {
+      margin-top: 10px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
 
     .selected-list { display: flex; flex-direction: column; gap: 8px; }
 
@@ -364,6 +380,19 @@
       <div class="card">
         <div class="cat-bar" id="catBar"></div>
         <div class="chips" id="dictChips"></div>
+        <div id="scenePresetBox" class="scene-add-box hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:12px;color:#b8f5cf;">状況・ポーズ プリセット追加</strong>
+            <button class="btn sm danger" id="resetSceneBtn">初期状況に戻す</button>
+          </div>
+          <div class="grid-2" style="margin-bottom:0;">
+            <input type="text" id="sceneNewName" placeholder="名前 (例: 教室でピース)" />
+            <input type="text" id="sceneNewText" placeholder="タグ (例: classroom, squatting, peace sign)" />
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn sm ok" id="addScenePresetBtn">状況プリセットを追加</button>
+          </div>
+        </div>
       </div>
 
       <div class="card">
@@ -376,16 +405,16 @@
 
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <strong style="font-size:13px;">ポジティブ・プリセット</strong>
+          <strong style="font-size:13px;">ポジティブ・プリセット（基本）</strong>
           <button class="btn sm" id="togglePosEditBtn">編集</button>
         </div>
         <div class="neg-list" id="posList"></div>
         <div id="posEditor" class="hidden" style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
           <div class="grid-2">
-            <input type="text" id="posNewName" placeholder="プリセット名 (例: ピースでしゃがむ)" />
+            <input type="text" id="posNewName" placeholder="プリセット名 (例: WAI 立ち絵基本)" />
             <button class="btn primary" id="addPosPresetBtn">プリセット追加</button>
           </div>
-          <textarea id="posNewText" style="min-height:80px;" placeholder="例: 1girl, squatting, peace sign, looking at viewer, (smile:1.2)"></textarea>
+          <textarea id="posNewText" style="min-height:80px;" placeholder="例: masterpiece, best quality, 1girl, cowboy shot, looking at viewer"></textarea>
           <div style="display:flex;gap:8px;margin-top:8px;">
             <button class="btn sm danger" id="resetPosBtn">初期プリセットに戻す</button>
           </div>
@@ -544,12 +573,27 @@
 
     const DEFAULT_POS_PRESETS = [
       {
-        name: "ピースでしゃがむ",
-        text: "1girl, squatting, peace sign, v, looking at viewer, smile"
-      },
-      {
         name: "WAI 立ち絵基本",
         text: "masterpiece, best quality, 1girl, cowboy shot, looking at viewer"
+      },
+      {
+        name: "高精細ポートレート基本",
+        text: "masterpiece, best quality, 1girl, portrait shot, cinematic lighting"
+      }
+    ];
+
+    const DEFAULT_SCENE_PRESETS = [
+      {
+        name: "ピースでしゃがむ",
+        text: "squatting, peace sign, v, looking at viewer, smile"
+      },
+      {
+        name: "教室で日差し",
+        text: "classroom, indoors, bright sunlight, sitting, looking at viewer"
+      },
+      {
+        name: "温泉で汗ばむ",
+        text: "onsen, water, steam, sweat, glistening skin"
       }
     ];
 
@@ -564,77 +608,7 @@
       { tag: "smile", label: "微笑み", category: "表情" },
       { tag: "looking at viewer", label: "カメラ目線", category: "表情" },
       { tag: "school uniform", label: "制服", category: "衣装" },
-      { tag: "cinematic lighting", label: "映画的ライティング", category: "照明" },
-      { tag: "face on focus", label: "顔に焦点を当てる", category: "距離" },
-      { tag: "whole body", label: "全身", category: "距離" },
-      { tag: "portrait shot", label: "ポートレート（顔から胸まで）", category: "距離" },
-      { tag: "bust shot", label: "胸から上", category: "距離" },
-      { tag: "waist-up shot", label: "腰から上", category: "距離" },
-      { tag: "knee-up shot", label: "ひざから上", category: "距離" },
-      { tag: "wide shot", label: "引きの構図", category: "距離" },
-      { tag: "medium shot", label: "ミディアムショット（腰あたりから上）", category: "距離" },
-      { tag: "medium close-up", label: "胸から上のやや寄り", category: "距離" },
-      { tag: "knees-up composition", label: "ひざから上の構図", category: "距離" },
-      { tag: "close-up of hands", label: "手元のアップ", category: "距離" },
-      { tag: "wide interior shot", label: "室内全体を写す引きの構図", category: "距離" },
-      { tag: "from front", label: "正面から", category: "アングル" },
-      { tag: "from above, overhead shot", label: "上からのアングル", category: "アングル" },
-      { tag: "from below", label: "下からのアングル", category: "アングル" },
-      { tag: "from behind", label: "後ろからのアングル", category: "アングル" },
-      { tag: "from side", label: "横からのアングル", category: "アングル" },
-      { tag: "dutch angle", label: "斜めに傾いたショット", category: "アングル" },
-      { tag: "distant view", label: "遠景", category: "アングル" },
-      { tag: "wide shot, landscape", label: "広角", category: "アングル" },
-      { tag: "long shot", label: "遠くから全体を写すショット（ロングショット）", category: "アングル" },
-      { tag: "overlook", label: "高所からの眺め", category: "アングル" },
-      { tag: "panorama", label: "パノラマ、全景", category: "アングル" },
-      { tag: "aerial view", label: "空中写真、空からの眺め", category: "アングル" },
-      { tag: "bird's-eye view", label: "鳥瞰図、上からの眺め", category: "アングル" },
-      { tag: "partially underwater shot", label: "水面の上と下を同時に写す構図（半水中ショット）", category: "アングル" },
-      { tag: "from outside", label: "外側から覗くような視点", category: "アングル" },
-      { tag: "pov", label: "自分視点", category: "アングル" },
-      { tag: "cctv camera overlay, timestamp, recording indicator", label: "録画風", category: "アングル" },
-      { tag: "close-up face", label: "顔のアップ", category: "アングル" },
-      { tag: "extreme close-up face", label: "顔のどアップ", category: "アングル" },
-      { tag: "close-up lips", label: "口のアップ", category: "アングル" },
-      { tag: "side view", label: "横から見た姿", category: "アングル" },
-      { tag: "back view", label: "後ろ姿", category: "アングル" },
-      { tag: "eye-level shot", label: "目線の高さから", category: "アングル" },
-      { tag: "low-angle shot", label: "ローアングル（あおり）", category: "アングル" },
-      { tag: "high-angle shot", label: "ハイアングル（見下ろし）", category: "アングル" },
-      { tag: "directly from above", label: "真上から", category: "アングル" },
-      { tag: "directly from below", label: "真下から", category: "アングル" },
-      { tag: "worm's-eye view", label: "地面すれすれから見上げる", category: "アングル" },
-      { tag: "three-quarter view", label: "斜め前から", category: "アングル" },
-      { tag: "rear three-quarter view", label: "斜め後ろから", category: "アングル" },
-      { tag: "over-the-shoulder shot", label: "肩越しのショット", category: "アングル" },
-      { tag: "profile shot", label: "真横からのショット", category: "アングル" },
-      { tag: "centered composition", label: "中央に置いた構図", category: "アングル" },
-      { tag: "off-center composition", label: "中心をずらした構図", category: "アングル" },
-      { tag: "silhouette pose", label: "シルエットのポーズ", category: "アングル" },
-      { tag: "dynamic foreshortening", label: "手前を大きく見せる迫力ある遠近", category: "アングル" },
-      { tag: "point-of-view shot", label: "一人称視点", category: "アングル" },
-      { tag: "rear view", label: "後ろからの眺め", category: "アングル" },
-      { tag: "overhead table view", label: "テーブルを真上から", category: "アングル" },
-      { tag: "aerial view of terrain", label: "地形の空撮", category: "アングル" },
-      { tag: "negative space", label: "余白を大きくとった構図", category: "アングル" },
-      { tag: "shallow depth of field", label: "背景を大きくぼかす（被写界深度を浅く）", category: "アングル" },
-      { tag: "straight-on", label: "真正面から（被写体と同じ高さで正面に）", category: "アングル" },
-      { tag: "flat chest", label: "ちっぱい(まな板)", category: "おっぱい" },
-      { tag: "small breasts", label: "ちっぱい(貧乳)", category: "おっぱい" },
-      { tag: "sideboob", label: "横乳", category: "おっぱい" },
-      { tag: "underboob", label: "下乳", category: "おっぱい" },
-      { tag: "large breasts", label: "巨乳", category: "おっぱい" },
-      { tag: "gigantic breasts", label: "超乳", category: "おっぱい" },
-      { tag: "super strong super huge gigantic breasts", label: "超爆乳", category: "おっぱい" },
-      { tag: "huge breasts", label: "爆乳", category: "おっぱい" },
-      { tag: "pointy breasts", label: "尖った乳 先端が上を向いているような形", category: "おっぱい" },
-      { tag: "medium breasts", label: "普通", category: "おっぱい" },
-      { tag: "cleavage between breasts", label: "胸の谷間", category: "おっぱい" },
-      { tag: "small areola", label: "小さい乳輪", category: "おっぱい" },
-      { tag: "big areola", label: "大きい乳輪", category: "おっぱい" },
-      { tag: "areola slip", label: "乳輪見え", category: "おっぱい" },
-      { tag: "light pink nipples", label: "淡いピンクの乳首", category: "おっぱい" }
+      { tag: "cinematic lighting", label: "映画的ライティング", category: "照明" }
     ];
 
     let state = loadState();
@@ -663,7 +637,10 @@
                 : structuredClone(DEFAULT_NEG_PRESETS),
               posPresets: Array.isArray(parsed.posPresets) && parsed.posPresets.length
                 ? parsed.posPresets
-                : structuredClone(DEFAULT_POS_PRESETS)
+                : structuredClone(DEFAULT_POS_PRESETS),
+              scenePresets: Array.isArray(parsed.scenePresets) && parsed.scenePresets.length
+                ? parsed.scenePresets
+                : structuredClone(DEFAULT_SCENE_PRESETS)
             };
           }
         }
@@ -673,7 +650,8 @@
         selected: [],
         mode: "both",
         negPresets: structuredClone(DEFAULT_NEG_PRESETS),
-        posPresets: structuredClone(DEFAULT_POS_PRESETS)
+        posPresets: structuredClone(DEFAULT_POS_PRESETS),
+        scenePresets: structuredClone(DEFAULT_SCENE_PRESETS)
       };
     }
 
@@ -785,13 +763,15 @@
       }
 
       const chips = document.getElementById("dictChips");
+      const sceneBox = document.getElementById("scenePresetBox");
       chips.innerHTML = "";
 
       if (activeCategory === PRESET_TAB_NAME) {
-        if (!state.posPresets.length) {
-          chips.innerHTML = `<div class="status">ポジティブ・プリセットがありません。下の「ポジティブ・プリセット」欄から追加できます。</div>`;
+        sceneBox.classList.remove("hidden");
+        if (!state.scenePresets.length) {
+          chips.innerHTML = `<div class="status">状況・ポーズ プリセットがありません。下のフォームから追加できます。</div>`;
         } else {
-          for (const p of state.posPresets) {
+          for (const p of state.scenePresets) {
             const btn = document.createElement("button");
             btn.className = "tag-chip preset-chip";
             btn.innerHTML = `<span class="tag-en">${escapeHtml(p.name)}</span><span class="tag-jp">${escapeHtml(p.text)}</span>`;
@@ -800,6 +780,7 @@
           }
         }
       } else {
+        sceneBox.classList.add("hidden");
         const selectedSet = new Set(state.selected.map(s => s.tag.toLowerCase()));
         const filtered = activeCategory === "すべて"
           ? state.dict
@@ -1357,6 +1338,23 @@
       lastPromptSnapshot = JSON.stringify(state.selected);
       state.selected = [];
       renderAll();
+    };
+
+    document.getElementById("addScenePresetBtn").onclick = () => {
+      const name = document.getElementById("sceneNewName").value.trim();
+      const text = document.getElementById("sceneNewText").value.trim();
+      if (!name || !text) return toast("名前とタグを入力してください");
+      state.scenePresets.push({ name, text });
+      document.getElementById("sceneNewName").value = "";
+      document.getElementById("sceneNewText").value = "";
+      renderAll();
+      toast("状況プリセットを追加");
+    };
+
+    document.getElementById("resetSceneBtn").onclick = () => {
+      state.scenePresets = structuredClone(DEFAULT_SCENE_PRESETS);
+      renderAll();
+      toast("初期状況に戻しました");
     };
 
     document.getElementById("togglePosEditBtn").onclick = () => {
