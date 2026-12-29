@@ -870,7 +870,7 @@
             const btn = document.createElement("button");
             btn.className = "tag-chip preset-chip";
             btn.innerHTML = `<span class="tag-en">${escapeHtml(p.name)}</span><span class="tag-jp">${escapeHtml(p.text)}</span>`;
-            btn.onclick = () => applyPosPreset(p.text, "replace");
+            btn.onclick = () => applyPosPreset(p.text, "append");
             chips.appendChild(btn);
           }
         }
