@@ -31,7 +31,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: calc(210px + var(--safe-bottom));
+      padding-bottom: calc(250px + var(--safe-bottom));
       touch-action: manipulation;
     }
 
@@ -260,6 +260,7 @@
 
     .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
     .btn.ok { background: rgba(46, 204, 113, 0.18); border-color: var(--ok); color: #b8f5cf; }
+    .btn.warn { background: rgba(241, 196, 15, 0.18); border-color: var(--warn); color: #ffe89a; }
     .btn.danger { background: rgba(255, 107, 107, 0.16); border-color: var(--danger); color: #ffb8b8; }
     .btn.sm { padding: 5px 8px; font-size: 12px; }
 
@@ -307,6 +308,20 @@
 
     .dock-inner { max-width: 900px; margin: 0 auto; }
 
+    .conflict-bar {
+      background: rgba(241, 196, 15, 0.14);
+      border: 1px solid rgba(241, 196, 15, 0.55);
+      color: #ffe89a;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
     .preview-box {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -321,7 +336,7 @@
     }
 
     .dock-actions { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; }
-    .status { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .status { font-size: 12px; color: var(--muted); margin-top: 6px; word-break: break-word; }
     .badge-pony {
       display: inline-block;
       font-size: 10px;
@@ -352,14 +367,20 @@
       <button class="tab-btn" data-tab="dict">共通辞書</button>
     </div>
 
-    <!-- 構築タブ -->
     <section id="tab-build">
       <div class="card" id="modelCard">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <strong style="font-size:13px;">モデル互換モード（辞書は共通）</strong>
-          <div class="seg-group" id="modelModeGroup">
-            <button class="seg-btn active" data-model="wai">WAI / Illustrious</button>
-            <button class="seg-btn" data-model="pony">Pony</button>
+          <strong style="font-size:13px;">モデル互換モード＆重み記法</strong>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <div class="seg-group" id="modelModeGroup">
+              <button class="seg-btn active" data-model="wai">WAI / Illustrious</button>
+              <button class="seg-btn" data-model="pony">Pony</button>
+            </div>
+            <select id="weightSyntaxSelect" style="width:auto;padding:5px 8px;font-size:12px;" aria-label="重み記法">
+              <option value="a1111">A1111 / Forge (tag:1.2)</option>
+              <option value="comfy">ComfyUI ((tag:1.2))</option>
+              <option value="curly">NAI / Curly ({{tag}})</option>
+            </select>
           </div>
         </div>
         <div id="ponyControls" class="hidden" style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
@@ -464,11 +485,10 @@
       </div>
     </section>
 
-    <!-- 逆引きタブ -->
     <section id="tab-reverse" class="hidden">
       <div class="card">
         <strong style="font-size:13px;display:block;margin-bottom:8px;">プロンプト逆引き・復元</strong>
-        <textarea id="reverseInput" placeholder="既存のプロンプトを貼り付け（例: score_9, 1girl, (smile:1.2), classroom）"></textarea>
+        <textarea id="reverseInput" placeholder="既存のプロンプトを貼り付け（例: score_9, 1girl, (smile:1.2), {{blush}}, 1.1::classroom::）"></textarea>
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
           <button class="btn primary" id="runReverseBtn">解析する</button>
           <button class="btn ok" id="applyReverseBtn">選択中へ反映</button>
@@ -481,7 +501,6 @@
       </div>
     </section>
 
-    <!-- ペースト追加タブ -->
     <section id="tab-import" class="hidden">
       <div class="card">
         <strong style="font-size:13px;display:block;margin-bottom:8px;">共通辞書へ一括ペースト追加</strong>
@@ -495,18 +514,17 @@
       </div>
     </section>
 
-    <!-- 共通辞書管理タブ -->
     <section id="tab-dict" class="hidden">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-          <strong style="font-size:13px;">共通辞書バックアップ（JSON）</strong>
+          <strong style="font-size:13px;">共通辞書バックアップ（JSON / ダンプ対応）</strong>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn sm ok" id="exportDictJsonBtn">JSONコピー</button>
             <button class="btn sm primary" id="importDictJsonBtn">JSONマージ読込</button>
             <button class="btn sm danger" id="resetDictBtn">初期辞書に戻す</button>
           </div>
         </div>
-        <textarea id="dictJsonArea" placeholder="エクスポートしたJSONがここに表示されます。貼り付けて「JSONマージ読込」で共通辞書へ統合できます。"></textarea>
+        <textarea id="dictJsonArea" placeholder="エクスポートしたJSONや、SafariダンプJSONを貼り付けて「JSONマージ読込」を押してください。"></textarea>
       </div>
 
       <div class="card">
@@ -522,6 +540,10 @@
 
   <div class="dock">
     <div class="dock-inner">
+      <div class="conflict-bar hidden" id="conflictBar">
+        <span id="conflictText"></span>
+        <button class="btn sm warn" id="stripConflictNegBtn">Negから除外</button>
+      </div>
       <div class="preview-box" id="previewBox"></div>
       <div class="dock-actions">
         <button class="btn primary" id="copyPosBtn">Positiveをコピー</button>
@@ -535,7 +557,7 @@
 
   <script>
     const SHARED_DICT_KEY = 'prompt_builder_shared_dict_v1';
-    const STATE_KEY = 'prompt_builder_jp_v3';
+    const STATE_KEY = 'prompt_builder_jp_v4';
 
     const DEFAULT_SHARED_DICT = [
       { en: '1girl', jp: '女の子1人', cat: '人数・被写体' },
@@ -588,35 +610,49 @@
       '人数・被写体', '構図・アングル', '表情・視線', 'ポーズ', '服装', '背景・光', '画風・品質'
     ];
 
-    function loadSharedDict() {
-      try {
-        const raw = localStorage.getItem(SHARED_DICT_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length) return parsed;
-        }
-      } catch (_) {}
-      // 旧キーからの移行フォールバック
-      try {
-        const old = JSON.parse(localStorage.getItem('prompt_builder_jp_v2') || '{}');
-        if (Array.isArray(old.dict) && old.dict.length) return old.dict;
-      } catch (_) {}
-      return structuredClone(DEFAULT_SHARED_DICT);
+    function cloneDefault(obj) {
+      return JSON.parse(JSON.stringify(obj));
     }
 
-    const savedState = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
+    function loadSharedDict() {
+      const keys = [SHARED_DICT_KEY, 'prompt_builder_jp_v3', 'prompt_builder_jp_v2'];
+      for (const k of keys) {
+        try {
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) return parsed;
+          if (parsed && Array.isArray(parsed.dict) && parsed.dict.length) return parsed.dict;
+        } catch (_) {}
+      }
+      return cloneDefault(DEFAULT_SHARED_DICT);
+    }
 
+    function loadSavedState() {
+      for (const k of [STATE_KEY, 'prompt_builder_jp_v3', 'prompt_builder_jp_v2']) {
+        try {
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') return parsed;
+        } catch (_) {}
+      }
+      return {};
+    }
+
+    const savedState = loadSavedState();
     let sharedDict = loadSharedDict();
     let state = {
       mode: savedState.mode || 'both',
       modelMode: savedState.modelMode || 'wai',
+      weightSyntax: savedState.weightSyntax || 'a1111',
       ponyScore: savedState.ponyScore ?? 'score_9, score_8_up, score_7_up, score_6_up, score_5_up, score_4_up',
       ponySource: savedState.ponySource || '',
       ponyRating: savedState.ponyRating || '',
       activeCat: savedState.activeCat || '状況・ポーズ',
-      scenePresets: Array.isArray(savedState.scenePresets) ? savedState.scenePresets : structuredClone(DEFAULT_SCENE_PRESETS),
-      posPresets: Array.isArray(savedState.posPresets) ? savedState.posPresets : structuredClone(DEFAULT_POS_PRESETS),
-      negPresets: Array.isArray(savedState.negPresets) ? savedState.negPresets : structuredClone(DEFAULT_NEG_PRESETS),
+      scenePresets: Array.isArray(savedState.scenePresets) ? savedState.scenePresets : cloneDefault(DEFAULT_SCENE_PRESETS),
+      posPresets: Array.isArray(savedState.posPresets) ? savedState.posPresets : cloneDefault(DEFAULT_POS_PRESETS),
+      negPresets: Array.isArray(savedState.negPresets) ? savedState.negPresets : cloneDefault(DEFAULT_NEG_PRESETS),
       activePosId: savedState.activePosId || 'pos_wai',
       activeNegId: savedState.activeNegId || 'neg_wai',
       selected: Array.isArray(savedState.selected) ? savedState.selected : [],
@@ -624,6 +660,7 @@
     };
 
     let lastReverseParsed = [];
+    let currentConflicts = [];
 
     function saveAll() {
       localStorage.setItem(SHARED_DICT_KEY, JSON.stringify(sharedDict));
@@ -642,23 +679,63 @@
         .replace(/"/g, '&quot;');
     }
 
+    function normalizeTagKey(tag) {
+      return String(tag || '')
+        .replace(/^\((.+):[0-9.]+\)$/, '$1')
+        .replace(/^\[(.+):[0-9.]+\]$/, '$1')
+        .replace(/^[0-9.]+::(.+)::$/, '$1')
+        .replace(/^\{\{(.+)\}\}$/, '$1')
+        .replace(/^\[\[(.+)\]\]$/, '$1')
+        .trim()
+        .toLowerCase()
+        .replace(/[_\s]+/g, ' ');
+    }
+
     function findDict(en) {
-      const k = en.trim().toLowerCase();
-      return sharedDict.find(d => d.en.toLowerCase() === k);
+      const k = normalizeTagKey(en);
+      return sharedDict.find(d => normalizeTagKey(d.en) === k);
     }
 
     function upsertSharedDict(en, jp, cat = 'その他') {
       const cleanEn = (en || '').trim();
-      if (!cleanEn) return false;
-      const existing = findDict(cleanEn);
-      if (existing) return false;
+      if (!cleanEn || findDict(cleanEn)) return false;
       sharedDict.push({ en: cleanEn, jp: (jp || cleanEn).trim(), cat: (cat || 'その他').trim() });
       return true;
     }
 
     function formatTagWithWeight(item) {
       const w = Number(item.weight ?? 1);
-      return Math.abs(w - 1) < 0.001 ? item.en : `(${item.en}:${w.toFixed(1)})`;
+      if (Math.abs(w - 1) < 0.001) return item.en;
+
+      if (state.weightSyntax === 'comfy') {
+        return `(${item.en}:${w.toFixed(1)})`;
+      }
+      if (state.weightSyntax === 'curly') {
+        const steps = Math.max(1, Math.min(6, Math.round(Math.abs(w - 1) / 0.05)));
+        if (w > 1) return `${'{'.repeat(steps)}${item.en}${'}'.repeat(steps)}`;
+        return `${'['.repeat(steps)}${item.en}${']'.repeat(steps)}`;
+      }
+      if (w < 1) return `[${item.en}:${w.toFixed(1)}]`;
+      return `(${item.en}:${w.toFixed(1)})`;
+    }
+
+    function parseWeightedTag(raw) {
+      const s = raw.trim();
+      let m = s.match(/^\((.+):([0-9.]+)\)$/);
+      if (m) return { en: m[1].trim(), weight: parseFloat(m[2]) || 1.0 };
+      m = s.match(/^\[(.+):([0-9.]+)\]$/);
+      if (m) return { en: m[1].trim(), weight: parseFloat(m[2]) || 1.0 };
+      m = s.match(/^([0-9.]+)::(.+)::$/);
+      if (m) return { en: m[2].trim(), weight: parseFloat(m[1]) || 1.0 };
+      m = s.match(/^(\{+)(.+?)(\}+)$/);
+      if (m && m[1].length === m[3].length) {
+        return { en: m[2].trim(), weight: +(1 + m[1].length * 0.05).toFixed(2) };
+      }
+      m = s.match(/^(\[+)(.+?)(\]+)$/);
+      if (m && m[1].length === m[3].length) {
+        return { en: m[2].trim(), weight: Math.max(0.5, +(1 - m[1].length * 0.05).toFixed(2)) };
+      }
+      return { en: s, weight: 1.0 };
     }
 
     function getPonyPrefixTags() {
@@ -670,7 +747,7 @@
       return tags;
     }
 
-    function composePositivePrompt() {
+    function getPositiveTagList() {
       const prefix = getPonyPrefixTags();
       const posPreset = state.posPresets.find(p => p.id === state.activePosId);
       const base = posPreset?.text ? posPreset.text.split(',').map(s => s.trim()).filter(Boolean) : [];
@@ -679,17 +756,81 @@
       const seen = new Set();
       const merged = [];
       for (const t of [...prefix, ...base, ...body]) {
-        const key = t.replace(/^\((.+):[0-9.]+\)$/, '$1').toLowerCase();
-        if (!seen.has(key)) {
-          seen.add(key);
-          merged.push(t);
-        }
+        const key = normalizeTagKey(t);
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        merged.push(t);
       }
-      return merged.join(', ');
+      return merged;
+    }
+
+    function composePositivePrompt() {
+      return getPositiveTagList().join(', ');
     }
 
     function composeNegativePrompt() {
       return state.negPresets.find(p => p.id === state.activeNegId)?.text || '';
+    }
+
+    function detectConflicts() {
+      const posKeys = new Set(getPositiveTagList().map(normalizeTagKey));
+      const negTags = composeNegativePrompt().split(',').map(s => s.trim()).filter(Boolean);
+      const conflicts = [];
+      for (const nt of negTags) {
+        const k = normalizeTagKey(nt);
+        if (posKeys.has(k) && !conflicts.some(c => c.key === k)) {
+          conflicts.push({ key: k, label: nt });
+        }
+      }
+      currentConflicts = conflicts;
+
+      const bar = document.getElementById('conflictBar');
+      const text = document.getElementById('conflictText');
+      if (conflicts.length) {
+        bar.classList.remove('hidden');
+        text.textContent = `ポジネガ重複 (${conflicts.length}件): ${conflicts.map(c => c.label).join(', ')}`;
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    function extractEntriesFromDump(input) {
+      const entries = [];
+      const scenePresets = [];
+
+      function walk(val, depth = 0) {
+        if (depth > 5 || val == null) return;
+        if (typeof val === 'string') {
+          const trimmed = val.trim();
+          if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+            try { walk(JSON.parse(trimmed), depth + 1); } catch (_) {}
+          }
+          return;
+        }
+        if (Array.isArray(val)) {
+          for (const item of val) {
+            if (item && typeof item === 'object' && typeof item.en === 'string') {
+              entries.push(item);
+            } else if (Array.isArray(item) && item.length >= 1) {
+              entries.push({ en: String(item[0]), jp: String(item[1] ?? item[0]), cat: String(item[2] ?? 'その他') });
+            } else {
+              walk(item, depth + 1);
+            }
+          }
+          return;
+        }
+        if (typeof val === 'object') {
+          if (Array.isArray(val.dict)) walk(val.dict, depth + 1);
+          if (Array.isArray(val.scenePresets)) scenePresets.push(...val.scenePresets);
+          for (const [k, v] of Object.entries(val)) {
+            if (k === 'dict' || k === 'scenePresets') continue;
+            walk(v, depth + 1);
+          }
+        }
+      }
+
+      walk(input, 0);
+      return { entries, scenePresets };
     }
 
     function renderModelUI() {
@@ -701,6 +842,7 @@
         btn.classList.remove('active', 'pony-active');
         if (btn.dataset.model === state.modelMode) btn.classList.add(isPony ? 'pony-active' : 'active');
       });
+      document.getElementById('weightSyntaxSelect').value = state.weightSyntax;
       document.getElementById('ponyScorePreset').value = state.ponyScore;
       document.getElementById('ponySource').value = state.ponySource;
       document.getElementById('ponyRating').value = state.ponyRating;
@@ -739,7 +881,10 @@
           btn.addEventListener('click', () => {
             const p = state.scenePresets.find(x => x.id === btn.dataset.scene);
             if (!p) return;
-            p.text.split(',').map(s => s.trim()).filter(Boolean).forEach(t => addSelectedTag(t, 1.0));
+            p.text.split(',').map(s => s.trim()).filter(Boolean).forEach(t => {
+              const parsed = parseWeightedTag(t);
+              addSelectedTag(parsed.en, parsed.weight);
+            });
             saveAll();
             renderAll();
             setStatus(`「${p.name}」を追加しました`);
@@ -750,7 +895,7 @@
       sceneBox.classList.add('hidden');
       const items = sharedDict.filter(d => d.cat === state.activeCat);
       wrap.innerHTML = items.map(d => {
-        const selected = state.selected.some(s => s.en.toLowerCase() === d.en.toLowerCase());
+        const selected = state.selected.some(s => normalizeTagKey(s.en) === normalizeTagKey(d.en));
         return `
           <button class="tag-chip ${selected ? 'selected' : ''}" data-en="${escapeHtml(d.en)}">
             <span class="tag-en">${escapeHtml(d.en)}</span>
@@ -768,15 +913,16 @@
     }
 
     function addSelectedTag(en, weight = 1.0) {
-      const k = en.trim().toLowerCase();
+      const k = normalizeTagKey(en);
       if (!k) return;
-      if (!state.selected.some(s => s.en.toLowerCase() === k)) {
+      if (!state.selected.some(s => normalizeTagKey(s.en) === k)) {
         state.selected.push({ en: en.trim(), weight: Number(weight) || 1.0 });
       }
     }
 
     function toggleSelectedTag(en) {
-      const idx = state.selected.findIndex(s => s.en.toLowerCase() === en.toLowerCase());
+      const k = normalizeTagKey(en);
+      const idx = state.selected.findIndex(s => normalizeTagKey(s.en) === k);
       if (idx >= 0) state.selected.splice(idx, 1);
       else state.selected.push({ en, weight: 1.0 });
     }
@@ -850,6 +996,7 @@
       box.textContent = state.previewTarget === 'neg'
         ? `[NEG] ${composeNegativePrompt()}`
         : (composePositivePrompt() || '（プロンプトが空です）');
+      detectConflicts();
     }
 
     function renderDictManage() {
@@ -915,7 +1062,6 @@
       renderDictManage();
     }
 
-    // イベント
     document.querySelectorAll('[data-mode]').forEach(btn => {
       btn.addEventListener('click', () => {
         state.mode = btn.dataset.mode;
@@ -952,6 +1098,13 @@
       });
     });
 
+    document.getElementById('weightSyntaxSelect').addEventListener('change', e => {
+      state.weightSyntax = e.target.value;
+      saveAll();
+      renderAll();
+      setStatus(`重み記法を ${e.target.options[e.target.selectedIndex].text} に変更しました`);
+    });
+
     ['ponyScorePreset', 'ponySource', 'ponyRating'].forEach(id => {
       document.getElementById(id).addEventListener('change', e => {
         if (id === 'ponyScorePreset') state.ponyScore = e.target.value;
@@ -960,6 +1113,22 @@
         saveAll();
         renderPreview();
       });
+    });
+
+    document.getElementById('stripConflictNegBtn').addEventListener('click', () => {
+      const preset = state.negPresets.find(p => p.id === state.activeNegId);
+      if (!preset || !currentConflicts.length) return;
+      const conflictKeys = new Set(currentConflicts.map(c => c.key));
+      preset.text = preset.text
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+        .filter(t => !conflictKeys.has(normalizeTagKey(t)))
+        .join(', ');
+      saveAll();
+      renderPresets();
+      renderPreview();
+      setStatus('重複タグをNegativeプリセットから除外しました');
     });
 
     document.getElementById('addScenePresetBtn').addEventListener('click', () => {
@@ -986,7 +1155,7 @@
 
     document.getElementById('saveSelectedAsSceneBtn').addEventListener('click', () => saveSelectedAsScene(document.getElementById('sceneNewName').value.trim()));
     document.getElementById('quickSaveSceneBtn').addEventListener('click', () => { saveSelectedAsScene(document.getElementById('quickSceneName').value.trim()); document.getElementById('quickSceneName').value = ''; });
-    document.getElementById('resetSceneBtn').addEventListener('click', () => { state.scenePresets = structuredClone(DEFAULT_SCENE_PRESETS); saveAll(); renderChips(); });
+    document.getElementById('resetSceneBtn').addEventListener('click', () => { state.scenePresets = cloneDefault(DEFAULT_SCENE_PRESETS); saveAll(); renderChips(); });
 
     document.getElementById('sortSelectedBtn').addEventListener('click', () => {
       state.selected.sort((a, b) => {
@@ -1012,7 +1181,7 @@
       saveAll();
       renderPresets();
     });
-    document.getElementById('resetPosBtn').addEventListener('click', () => { state.posPresets = structuredClone(DEFAULT_POS_PRESETS); state.activePosId = state.posPresets[0].id; saveAll(); renderAll(); });
+    document.getElementById('resetPosBtn').addEventListener('click', () => { state.posPresets = cloneDefault(DEFAULT_POS_PRESETS); state.activePosId = state.posPresets[0].id; saveAll(); renderAll(); });
 
     document.getElementById('toggleNegEditBtn').addEventListener('click', () => document.getElementById('negEditor').classList.toggle('hidden'));
     document.getElementById('addNegPresetBtn').addEventListener('click', () => {
@@ -1025,14 +1194,11 @@
       saveAll();
       renderPresets();
     });
-    document.getElementById('resetNegBtn').addEventListener('click', () => { state.negPresets = structuredClone(DEFAULT_NEG_PRESETS); state.activeNegId = state.negPresets[0].id; saveAll(); renderAll(); });
+    document.getElementById('resetNegBtn').addEventListener('click', () => { state.negPresets = cloneDefault(DEFAULT_NEG_PRESETS); state.activeNegId = state.negPresets[0].id; saveAll(); renderAll(); });
 
     document.getElementById('runReverseBtn').addEventListener('click', () => {
       const parts = document.getElementById('reverseInput').value.split(',').map(s => s.trim()).filter(Boolean);
-      lastReverseParsed = parts.map(p => {
-        const m = p.match(/^\((.+):([0-9.]+)\)$/);
-        return m ? { en: m[1].trim(), weight: parseFloat(m[2]) || 1.0 } : { en: p, weight: 1.0 };
-      });
+      lastReverseParsed = parts.map(parseWeightedTag);
       renderReverseResults();
     });
     document.getElementById('applyReverseBtn').addEventListener('click', () => {
@@ -1062,7 +1228,7 @@
 
     document.getElementById('dictSearch').addEventListener('input', renderDictManage);
     document.getElementById('resetDictBtn').addEventListener('click', () => {
-      sharedDict = structuredClone(DEFAULT_SHARED_DICT);
+      sharedDict = cloneDefault(DEFAULT_SHARED_DICT);
       saveAll();
       renderAll();
       setStatus('共通辞書を初期状態に戻しました');
@@ -1071,35 +1237,72 @@
     document.getElementById('exportDictJsonBtn').addEventListener('click', async () => {
       const payload = JSON.stringify({ dict: sharedDict, scenePresets: state.scenePresets }, null, 2);
       document.getElementById('dictJsonArea').value = payload;
-      await navigator.clipboard.writeText(payload);
-      setStatus('共通辞書JSONをコピーしました');
+      try {
+        await navigator.clipboard.writeText(payload);
+        setStatus('共通辞書JSONをコピーしました');
+      } catch (_) {
+        setStatus('テキスト欄にJSONを出力しました（手動コピーしてください）');
+      }
     });
 
     document.getElementById('importDictJsonBtn').addEventListener('click', () => {
+      const raw = document.getElementById('dictJsonArea').value.trim();
+      if (!raw) {
+        setStatus('JSONが空です。貼り付けてから押してください');
+        return;
+      }
       try {
-        const parsed = JSON.parse(document.getElementById('dictJsonArea').value);
-        const list = Array.isArray(parsed) ? parsed : (parsed.dict || []);
+        const parsed = JSON.parse(raw);
+        const { entries, scenePresets } = extractEntriesFromDump(parsed);
+
         let added = 0;
-        list.forEach(d => { if (upsertSharedDict(d.en, d.jp, d.cat)) added++; });
-        if (Array.isArray(parsed.scenePresets)) {
-          const existingIds = new Set(state.scenePresets.map(p => p.id));
-          parsed.scenePresets.forEach(p => { if (p?.id && !existingIds.has(p.id)) state.scenePresets.push(p); });
+        for (const d of entries) {
+          if (upsertSharedDict(d.en, d.jp, d.cat)) added++;
         }
+
+        let addedScenes = 0;
+        if (scenePresets.length) {
+          const existingIds = new Set(state.scenePresets.map(p => p.id));
+          for (const p of scenePresets) {
+            if (p && typeof p === 'object' && p.text) {
+              const id = p.id || `sc_imp_${Date.now()}_${addedScenes}`;
+              if (!existingIds.has(id)) {
+                state.scenePresets.push({ id, name: p.name || '復元プリセット', text: p.text });
+                existingIds.add(id);
+                addedScenes++;
+              }
+            }
+          }
+        }
+
         saveAll();
         renderAll();
-        setStatus(`共通辞書へ${added}件マージしました`);
-      } catch (_) {
-        setStatus('JSONの形式が正しくありません');
+
+        if (added === 0 && addedScenes === 0) {
+          setStatus(`解析完了：対象0件（検出${entries.length}件・既存重複または非対応形式）`);
+        } else {
+          setStatus(`共通辞書へ${added}件、状況プリセットへ${addedScenes}件マージしました`);
+        }
+      } catch (err) {
+        setStatus(`JSONパース失敗: ${err.message}`);
       }
     });
 
     document.getElementById('copyPosBtn').addEventListener('click', async () => {
-      await navigator.clipboard.writeText(composePositivePrompt());
-      setStatus('Positiveプロンプトをコピーしました');
+      try {
+        await navigator.clipboard.writeText(composePositivePrompt());
+        setStatus('Positiveプロンプトをコピーしました');
+      } catch (_) {
+        setStatus('クリップボード権限がありません');
+      }
     });
     document.getElementById('copyNegBtn').addEventListener('click', async () => {
-      await navigator.clipboard.writeText(composeNegativePrompt());
-      setStatus('Negativeプロンプトをコピーしました');
+      try {
+        await navigator.clipboard.writeText(composeNegativePrompt());
+        setStatus('Negativeプロンプトをコピーしました');
+      } catch (_) {
+        setStatus('クリップボード権限がありません');
+      }
     });
     document.getElementById('togglePreviewBtn').addEventListener('click', () => {
       state.previewTarget = state.previewTarget === 'pos' ? 'neg' : 'pos';
