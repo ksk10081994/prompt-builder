@@ -19,6 +19,8 @@
       --ok: #2ecc71;
       --danger: #ff6b6b;
       --warn: #f1c40f;
+      --pony: #a855f7;
+      --pony-soft: rgba(168, 85, 247, 0.18);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
@@ -101,6 +103,22 @@
       border-radius: 12px;
       padding: 12px;
       margin-bottom: 12px;
+    }
+
+    .pony-card {
+      border-color: rgba(168, 85, 247, 0.55);
+      background: linear-gradient(180deg, rgba(168, 85, 247, 0.08), var(--panel));
+    }
+
+    .pony-badge {
+      display: inline-block;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--pony-soft);
+      color: #e9d5ff;
+      margin-left: 6px;
+      vertical-align: middle;
     }
 
     .cat-bar {
@@ -278,6 +296,7 @@
     }
 
     .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .btn.pony { background: var(--pony); border-color: var(--pony); color: #fff; font-weight: 600; }
     .btn.ok { background: rgba(46, 204, 113, 0.18); border-color: var(--ok); color: #b8f5cf; }
     .btn.danger { background: rgba(255, 107, 107, 0.16); border-color: var(--danger); color: #ffb8b8; }
     .btn.sm { padding: 5px 8px; font-size: 12px; }
@@ -360,7 +379,7 @@
 </head>
 <body class="mode-both">
   <header>
-    <h1>Prompt Builder JP</h1>
+    <h1>Prompt Builder JP <span id="headerPonyBadge" class="pony-badge hidden">Pony</span></h1>
     <div class="seg-group" aria-label="表示モード">
       <button class="seg-btn active" data-mode="both">英+日</button>
       <button class="seg-btn" data-mode="jp">日のみ</button>
@@ -377,6 +396,22 @@
     </div>
 
     <section id="tab-build">
+      <div class="card" id="ponyModeCard" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div>
+          <strong style="font-size:13px;">Ponyモード（Score先頭付与）</strong>
+          <span id="ponyModeHint" class="status" style="margin-left:6px;">OFF</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <select id="ponyScoreSelect" style="width:auto;padding:6px 8px;font-size:12px;" aria-label="Pony Scoreタグ">
+            <option value="score_9, score_8_up, score_7_up, score_6_up, score_5_up, score_4_up">score_9〜4_up</option>
+            <option value="score_9, score_8_up, score_7_up">score_9〜7_up</option>
+            <option value="score_9, score_8_up, score_7_up, score_6_up, score_5_up, score_4_up, score_9_up">score_9〜4_up + 9_up</option>
+            <option value="">なし</option>
+          </select>
+          <button class="btn sm" id="ponyModeToggleBtn" type="button">OFF</button>
+        </div>
+      </div>
+
       <div class="card">
         <div class="cat-bar" id="catBar"></div>
         <div class="chips" id="dictChips"></div>
@@ -558,6 +593,7 @@
     const PRESET_TAB_NAME = "プリセット";
     const DRAFT_PAGE_SIZE = 300;
     const DICT_PAGE_SIZE = 200;
+    const DEFAULT_PONY_SCORES = "score_9, score_8_up, score_7_up, score_6_up, score_5_up, score_4_up";
 
     // 1. プロンプト効き順（1: 品質/トリガー → 7: 背景/照明 → 99: 辞書外）
     const CATEGORY_RANK_RULES = [
@@ -650,6 +686,8 @@
               dict: parsed.dict,
               selected: parsed.selected,
               mode: parsed.mode || "both",
+              ponyMode: Boolean(parsed.ponyMode),
+              ponyScores: typeof parsed.ponyScores === "string" ? parsed.ponyScores : DEFAULT_PONY_SCORES,
               negPresets: Array.isArray(parsed.negPresets) && parsed.negPresets.length
                 ? parsed.negPresets
                 : structuredClone(DEFAULT_NEG_PRESETS),
@@ -667,6 +705,8 @@
         dict: structuredClone(DEFAULT_DICT),
         selected: [],
         mode: "both",
+        ponyMode: false,
+        ponyScores: DEFAULT_PONY_SCORES,
         negPresets: structuredClone(DEFAULT_NEG_PRESETS),
         posPresets: structuredClone(DEFAULT_POS_PRESETS),
         scenePresets: structuredClone(DEFAULT_SCENE_PRESETS)
@@ -703,7 +743,6 @@
           map.set(tagKey, rank);
         }
       }
-      // LoRAトリガー等の補助マッピング
       const extraRanks = {
         seminrealism: 1,
         semifrealism: 1,
@@ -726,7 +765,6 @@
 
       if (tagMap.has(cleaned)) return tagMap.get(cleaned);
 
-      // 複合タグ（例: "leg lift, leg up"）や部分一致フォールバック
       let best = 99;
       for (const [dictTag, rank] of tagMap.entries()) {
         if (dictTag.length >= 3 && cleaned.includes(dictTag) && rank < best) {
@@ -748,15 +786,57 @@
       toast("プロンプト順を最適化しました");
     }
 
+    function getPonyScoreList() {
+      if (!state.ponyMode || !state.ponyScores) return [];
+      return String(state.ponyScores)
+        .split(",")
+        .map(s => s.trim())
+        .filter(Boolean);
+    }
+
     function formatPrompt() {
-      return state.selected.map(item => {
+      const body = state.selected.map(item => {
         const w = Number(item.weight ?? 1);
         return Math.abs(w - 1) < 0.001 ? item.tag : `(${item.tag}:${w.toFixed(1)})`;
-      }).join(", ");
+      });
+
+      const prefix = getPonyScoreList();
+      if (!prefix.length) return body.join(", ");
+
+      const seen = new Set(body.map(t => t.replace(/^\((.+):[0-9.]+\)$/, "$1").trim().toLowerCase()));
+      const head = prefix.filter(t => {
+        const k = t.toLowerCase();
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      return [...head, ...body].join(", ");
+    }
+
+    function renderPonyModeUI() {
+      const enabled = Boolean(state.ponyMode);
+      const card = document.getElementById("ponyModeCard");
+      const badge = document.getElementById("headerPonyBadge");
+      const hint = document.getElementById("ponyModeHint");
+      const toggleBtn = document.getElementById("ponyModeToggleBtn");
+      const select = document.getElementById("ponyScoreSelect");
+
+      card.classList.toggle("pony-card", enabled);
+      badge.classList.toggle("hidden", !enabled);
+      hint.textContent = enabled ? "ON（Score先頭付与）" : "OFF";
+      toggleBtn.textContent = enabled ? "ON" : "OFF";
+      toggleBtn.classList.toggle("pony", enabled);
+
+      if ([...select.options].some(o => o.value === state.ponyScores)) {
+        select.value = state.ponyScores;
+      }
     }
 
     function saveSelectedAsScenePreset(customName = "") {
-      const text = formatPrompt();
+      const text = state.selected.map(item => {
+        const w = Number(item.weight ?? 1);
+        return Math.abs(w - 1) < 0.001 ? item.tag : `(${item.tag}:${w.toFixed(1)})`;
+      }).join(", ");
       if (!text) return toast("先にチップを選択してください");
       const name = (customName || "").trim()
         || (state.selected.length > 1
@@ -837,6 +917,8 @@
     function renderAll() {
       document.body.className = `mode-${state.mode}`;
       document.querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === state.mode));
+
+      renderPonyModeUI();
 
       const dictCategories = ["すべて", ...new Set(state.dict.map(d => d.category || "その他"))];
       const topCategories = [PRESET_TAB_NAME, ...dictCategories];
@@ -1414,10 +1496,25 @@
       };
     });
 
+    document.getElementById("ponyModeToggleBtn").onclick = () => {
+      state.ponyMode = !state.ponyMode;
+      renderAll();
+      toast(state.ponyMode ? "Ponyモード ON" : "Ponyモード OFF");
+    };
+
+    document.getElementById("ponyScoreSelect").onchange = (e) => {
+      state.ponyScores = e.target.value;
+      renderAll();
+      toast("Scoreタグを更新");
+    };
+
     document.getElementById("revAnalyzeBtn").onclick = renderReverseLookup;
 
     document.getElementById("revFromSelectedBtn").onclick = () => {
-      document.getElementById("revInput").value = formatPrompt();
+      document.getElementById("revInput").value = state.selected.map(item => {
+        const w = Number(item.weight ?? 1);
+        return Math.abs(w - 1) < 0.001 ? item.tag : `(${item.tag}:${w.toFixed(1)})`;
+      }).join(", ");
       renderReverseLookup();
     };
 
